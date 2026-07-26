@@ -1,2 +1,3 @@
-# Starry-Wrap
-Production-ready inventory management platform featuring product management, stock tracking, image uploads, authentication, and an online product catalog.
+# Starry Warp
+
+Starry Warp is a full-stack inventory and business management platform that enables businesses to manage products, track stock, upload product images, and showcase products through a modern online catalog. Built with React, Node.js, TypeScript, PostgreSQL, and Prisma.
