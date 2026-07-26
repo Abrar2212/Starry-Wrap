@@ -1,0 +1,684 @@
+0 verbose cli C:\Program Files\nodejs\node.exe C:\Program Files\nodejs\node_modules\npm\bin\npm-cli.js
+1 info using npm@10.9.3
+2 info using node@v22.18.0
+3 silly config load:file:C:\Program Files\nodejs\node_modules\npm\npmrc
+4 silly config load:file:E:\Project\Starry-Wrap\server\.npmrc
+5 silly config load:file:C:\Users\abrar\.npmrc
+6 silly config load:file:C:\Users\abrar\AppData\Roaming\npm\etc\npmrc
+7 verbose title npm install
+8 verbose argv "install" "--cache" ".npm-cache"
+9 verbose logfile logs-max:10 dir:E:\Project\Starry-Wrap\server\.npm-cache\_logs\2026-07-26T08_35_12_561Z-
+10 verbose logfile E:\Project\Starry-Wrap\server\.npm-cache\_logs\2026-07-26T08_35_12_561Z-debug-0.log
+11 silly logfile done cleaning log files
+12 silly packumentCache heap:4345298944 maxSize:1086324736 maxEntrySize:543162368
+13 silly idealTree buildDeps
+14 silly fetch manifest eslint@^10.8.0
+15 silly packumentCache full:https://registry.npmjs.org/eslint cache-miss
+16 http cache https://registry.npmjs.org/eslint 45ms (cache hit)
+17 silly packumentCache full:https://registry.npmjs.org/eslint set size:2040662 disposed:false
+18 silly fetch manifest jiti@*
+19 silly packumentCache full:https://registry.npmjs.org/jiti cache-miss
+20 http cache https://registry.npmjs.org/jiti 6ms (cache hit)
+21 silly packumentCache full:https://registry.npmjs.org/jiti set size:387989 disposed:false
+22 silly placeDep ROOT eslint@10.8.0 REPLACE for: starry-warp-server@0.1.0 want: ^10.8.0
+23 silly fetch manifest ajv@^6.14.0
+24 silly packumentCache full:https://registry.npmjs.org/ajv cache-miss
+25 silly fetch manifest espree@^11.2.0
+26 silly packumentCache full:https://registry.npmjs.org/espree cache-miss
+27 silly fetch manifest ignore@^5.2.0
+28 silly packumentCache full:https://registry.npmjs.org/ignore cache-miss
+29 silly fetch manifest minimatch@^10.2.5
+30 silly packumentCache full:https://registry.npmjs.org/minimatch cache-miss
+31 silly fetch manifest @eslint/core@^1.2.1
+32 silly packumentCache full:https://registry.npmjs.org/@eslint%2fcore cache-miss
+33 silly fetch manifest eslint-scope@^9.1.2
+34 silly packumentCache full:https://registry.npmjs.org/eslint-scope cache-miss
+35 silly fetch manifest fast-deep-equal@^3.1.3
+36 silly packumentCache full:https://registry.npmjs.org/fast-deep-equal cache-miss
+37 http cache https://registry.npmjs.org/espree 17ms (cache hit)
+38 silly packumentCache full:https://registry.npmjs.org/espree set size:326080 disposed:false
+39 silly fetch manifest @eslint/plugin-kit@^0.7.2
+40 silly packumentCache full:https://registry.npmjs.org/@eslint%2fplugin-kit cache-miss
+41 http cache https://registry.npmjs.org/ajv 24ms (cache hit)
+42 silly packumentCache full:https://registry.npmjs.org/ajv set size:1142658 disposed:false
+43 silly fetch manifest eslint-visitor-keys@^5.0.1
+44 silly packumentCache full:https://registry.npmjs.org/eslint-visitor-keys cache-miss
+45 http cache https://registry.npmjs.org/ignore 32ms (cache hit)
+46 silly packumentCache full:https://registry.npmjs.org/ignore set size:240910 disposed:false
+47 silly fetch manifest @eslint/config-array@^0.23.5
+48 silly packumentCache full:https://registry.npmjs.org/@eslint%2fconfig-array cache-miss
+49 http cache https://registry.npmjs.org/minimatch 35ms (cache hit)
+50 silly packumentCache full:https://registry.npmjs.org/minimatch set size:375282 disposed:false
+51 silly fetch manifest @eslint/config-helpers@^0.7.0
+52 silly packumentCache full:https://registry.npmjs.org/@eslint%2fconfig-helpers cache-miss
+53 http cache https://registry.npmjs.org/@eslint%2fcore 40ms (cache hit)
+54 silly packumentCache full:https://registry.npmjs.org/@eslint%2fcore set size:58023 disposed:false
+55 http cache https://registry.npmjs.org/fast-deep-equal 42ms (cache hit)
+56 silly packumentCache full:https://registry.npmjs.org/fast-deep-equal set size:48634 disposed:false
+57 http cache https://registry.npmjs.org/eslint-scope 43ms (cache hit)
+58 silly packumentCache full:https://registry.npmjs.org/eslint-scope set size:98867 disposed:false
+59 http cache https://registry.npmjs.org/eslint-visitor-keys 21ms (cache hit)
+60 silly packumentCache full:https://registry.npmjs.org/eslint-visitor-keys set size:69949 disposed:false
+61 http cache https://registry.npmjs.org/@eslint%2fplugin-kit 34ms (cache hit)
+62 silly packumentCache full:https://registry.npmjs.org/@eslint%2fplugin-kit set size:76057 disposed:false
+63 http cache https://registry.npmjs.org/@eslint%2fconfig-array 20ms (cache hit)
+64 silly packumentCache full:https://registry.npmjs.org/@eslint%2fconfig-array set size:74140 disposed:false
+65 http cache https://registry.npmjs.org/@eslint%2fconfig-helpers 17ms (cache hit)
+66 silly packumentCache full:https://registry.npmjs.org/@eslint%2fconfig-helpers set size:55216 disposed:false
+67 silly placeDep ROOT @eslint/config-array@0.23.5 OK for: eslint@10.8.0 want: ^0.23.5
+68 silly placeDep ROOT @eslint/config-helpers@0.7.0 OK for: eslint@10.8.0 want: ^0.7.0
+69 silly placeDep ROOT @eslint/core@1.2.1 OK for: eslint@10.8.0 want: ^1.2.1
+70 silly placeDep ROOT @eslint/plugin-kit@0.7.2 OK for: eslint@10.8.0 want: ^0.7.2
+71 silly placeDep ROOT ajv@6.15.0 OK for: eslint@10.8.0 want: ^6.14.0
+72 silly placeDep ROOT eslint-scope@9.1.2 OK for: eslint@10.8.0 want: ^9.1.2
+73 silly placeDep ROOT eslint-visitor-keys@5.0.1 OK for: eslint@10.8.0 want: ^5.0.1
+74 silly placeDep ROOT espree@11.2.0 OK for: eslint@10.8.0 want: ^11.2.0
+75 silly placeDep ROOT fast-deep-equal@3.1.3 OK for: eslint@10.8.0 want: ^3.1.3
+76 silly placeDep ROOT ignore@5.3.2 OK for: eslint@10.8.0 want: ^5.2.0
+77 silly placeDep ROOT minimatch@10.2.5 OK for: eslint@10.8.0 want: ^10.2.5
+78 silly fetch manifest @eslint/object-schema@^3.0.5
+79 silly packumentCache full:https://registry.npmjs.org/@eslint%2fobject-schema cache-miss
+80 silly fetch manifest minimatch@^10.2.4
+81 silly packumentCache full:https://registry.npmjs.org/minimatch cache-hit
+82 silly fetch manifest @types/json-schema@^7.0.15
+83 silly packumentCache full:https://registry.npmjs.org/@types%2fjson-schema cache-miss
+84 silly fetch manifest uri-js@^4.2.2
+85 silly packumentCache full:https://registry.npmjs.org/uri-js cache-miss
+86 silly fetch manifest fast-deep-equal@^3.1.1
+87 silly packumentCache full:https://registry.npmjs.org/fast-deep-equal cache-hit
+88 silly fetch manifest json-schema-traverse@^0.4.1
+89 silly packumentCache full:https://registry.npmjs.org/json-schema-traverse cache-miss
+90 silly fetch manifest fast-json-stable-stringify@^2.0.0
+91 silly packumentCache full:https://registry.npmjs.org/fast-json-stable-stringify cache-miss
+92 silly fetch manifest @types/esrecurse@^4.3.1
+93 silly packumentCache full:https://registry.npmjs.org/@types%2fesrecurse cache-miss
+94 silly fetch manifest esrecurse@^4.3.0
+95 silly packumentCache full:https://registry.npmjs.org/esrecurse cache-miss
+96 http cache https://registry.npmjs.org/@types%2fjson-schema 54ms (cache hit)
+97 silly packumentCache full:https://registry.npmjs.org/@types%2fjson-schema set size:44704 disposed:false
+98 silly fetch manifest acorn@^8.16.0
+99 silly packumentCache full:https://registry.npmjs.org/acorn cache-miss
+100 http cache https://registry.npmjs.org/uri-js 56ms (cache hit)
+101 silly packumentCache full:https://registry.npmjs.org/uri-js set size:42559 disposed:false
+102 silly fetch manifest acorn-jsx@^5.3.2
+103 silly packumentCache full:https://registry.npmjs.org/acorn-jsx cache-miss
+104 http cache https://registry.npmjs.org/json-schema-traverse 57ms (cache hit)
+105 silly packumentCache full:https://registry.npmjs.org/json-schema-traverse set size:23537 disposed:false
+106 silly fetch manifest brace-expansion@^5.0.5
+107 silly packumentCache full:https://registry.npmjs.org/brace-expansion cache-miss
+108 http cache https://registry.npmjs.org/@eslint%2fobject-schema 58ms (cache hit)
+109 silly packumentCache full:https://registry.npmjs.org/@eslint%2fobject-schema set size:38535 disposed:false
+110 http cache https://registry.npmjs.org/fast-json-stable-stringify 60ms (cache hit)
+111 silly packumentCache full:https://registry.npmjs.org/fast-json-stable-stringify set size:11337 disposed:false
+112 http cache https://registry.npmjs.org/esrecurse 60ms (cache hit)
+113 silly packumentCache full:https://registry.npmjs.org/esrecurse set size:29005 disposed:false
+114 http cache https://registry.npmjs.org/acorn 17ms (cache hit)
+115 silly packumentCache full:https://registry.npmjs.org/acorn set size:381366 disposed:false
+116 http cache https://registry.npmjs.org/acorn-jsx 19ms (cache hit)
+117 silly packumentCache full:https://registry.npmjs.org/acorn-jsx set size:71068 disposed:false
+118 http cache https://registry.npmjs.org/brace-expansion 19ms (cache hit)
+119 silly packumentCache full:https://registry.npmjs.org/brace-expansion set size:83856 disposed:false
+120 http fetch GET 200 https://registry.npmjs.org/@types%2fesrecurse 98ms (cache miss)
+121 silly packumentCache full:https://registry.npmjs.org/@types%2fesrecurse set size:undefined disposed:false
+122 silly placeDep ROOT @eslint/object-schema@3.0.5 OK for: @eslint/config-array@0.23.5 want: ^3.0.5
+123 silly placeDep ROOT @types/json-schema@7.0.15 OK for: @eslint/core@1.2.1 want: ^7.0.15
+124 silly placeDep ROOT fast-json-stable-stringify@2.1.0 OK for: ajv@6.15.0 want: ^2.0.0
+125 silly placeDep ROOT json-schema-traverse@0.4.1 OK for: ajv@6.15.0 want: ^0.4.1
+126 silly placeDep ROOT uri-js@4.4.1 OK for: ajv@6.15.0 want: ^4.2.2
+127 silly fetch manifest punycode@^2.1.0
+128 silly packumentCache full:https://registry.npmjs.org/punycode cache-miss
+129 http cache https://registry.npmjs.org/punycode 4ms (cache hit)
+130 silly packumentCache full:https://registry.npmjs.org/punycode set size:61278 disposed:false
+131 silly placeDep ROOT @types/esrecurse@4.3.1 OK for: eslint-scope@9.1.2 want: ^4.3.1
+132 silly placeDep ROOT esrecurse@4.3.0 OK for: eslint-scope@9.1.2 want: ^4.3.0
+133 silly placeDep ROOT acorn@8.17.0 OK for: espree@11.2.0 want: ^8.16.0
+134 silly placeDep ROOT acorn-jsx@5.3.2 OK for: espree@11.2.0 want: ^5.3.2
+135 silly placeDep ROOT brace-expansion@5.0.8 OK for: minimatch@10.2.5 want: ^5.0.5
+136 silly fetch manifest balanced-match@^4.0.2
+137 silly packumentCache full:https://registry.npmjs.org/balanced-match cache-miss
+138 http cache https://registry.npmjs.org/balanced-match 5ms (cache hit)
+139 silly packumentCache full:https://registry.npmjs.org/balanced-match set size:39082 disposed:false
+140 silly placeDep ROOT balanced-match@4.0.4 OK for: brace-expansion@5.0.8 want: ^4.0.2
+141 silly placeDep ROOT punycode@2.3.1 OK for: uri-js@4.4.1 want: ^2.1.0
+142 silly reify mark retired [
+142 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@eslint\\config-array'
+142 silly reify ]
+143 silly reify mark retired [
+143 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@eslint\\config-helpers'
+143 silly reify ]
+144 silly reify mark retired [ 'E:\\Project\\Starry-Wrap\\server\\node_modules\\@eslint\\core' ]
+145 silly reify mark retired [ 'E:\\Project\\Starry-Wrap\\server\\node_modules\\@eslint\\eslintrc' ]
+146 silly reify mark retired [ 'E:\\Project\\Starry-Wrap\\server\\node_modules\\@eslint\\js' ]
+147 silly reify mark retired [
+147 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@eslint\\object-schema'
+147 silly reify ]
+148 silly reify mark retired [
+148 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@eslint\\plugin-kit'
+148 silly reify ]
+149 silly reify mark retired [ 'E:\\Project\\Starry-Wrap\\server\\node_modules\\ansi-styles' ]
+150 silly reify mark retired [ 'E:\\Project\\Starry-Wrap\\server\\node_modules\\argparse' ]
+151 silly reify mark retired [ 'E:\\Project\\Starry-Wrap\\server\\node_modules\\balanced-match' ]
+152 silly reify mark retired [ 'E:\\Project\\Starry-Wrap\\server\\node_modules\\brace-expansion' ]
+153 silly reify mark retired [ 'E:\\Project\\Starry-Wrap\\server\\node_modules\\callsites' ]
+154 silly reify mark retired [ 'E:\\Project\\Starry-Wrap\\server\\node_modules\\chalk' ]
+155 silly reify mark retired [ 'E:\\Project\\Starry-Wrap\\server\\node_modules\\color-convert' ]
+156 silly reify mark retired [ 'E:\\Project\\Starry-Wrap\\server\\node_modules\\color-name' ]
+157 silly reify mark retired [ 'E:\\Project\\Starry-Wrap\\server\\node_modules\\concat-map' ]
+158 silly reify mark retired [
+158 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\eslint',
+158 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\.bin\\eslint',
+158 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\.bin\\eslint.cmd',
+158 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\.bin\\eslint.ps1'
+158 silly reify ]
+159 silly reify mark retired [ 'E:\\Project\\Starry-Wrap\\server\\node_modules\\eslint-scope' ]
+160 silly reify mark retired [
+160 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\eslint-visitor-keys'
+160 silly reify ]
+161 silly reify mark retired [ 'E:\\Project\\Starry-Wrap\\server\\node_modules\\espree' ]
+162 silly reify mark retired [ 'E:\\Project\\Starry-Wrap\\server\\node_modules\\globals' ]
+163 silly reify mark retired [ 'E:\\Project\\Starry-Wrap\\server\\node_modules\\has-flag' ]
+164 silly reify mark retired [ 'E:\\Project\\Starry-Wrap\\server\\node_modules\\import-fresh' ]
+165 silly reify mark retired [
+165 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\js-yaml',
+165 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\.bin\\js-yaml',
+165 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\.bin\\js-yaml.cmd',
+165 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\.bin\\js-yaml.ps1'
+165 silly reify ]
+166 silly reify mark retired [ 'E:\\Project\\Starry-Wrap\\server\\node_modules\\lodash.merge' ]
+167 silly reify mark retired [ 'E:\\Project\\Starry-Wrap\\server\\node_modules\\minimatch' ]
+168 silly reify mark retired [ 'E:\\Project\\Starry-Wrap\\server\\node_modules\\parent-module' ]
+169 silly reify mark retired [ 'E:\\Project\\Starry-Wrap\\server\\node_modules\\resolve-from' ]
+170 silly reify mark retired [
+170 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\strip-json-comments'
+170 silly reify ]
+171 silly reify mark retired [ 'E:\\Project\\Starry-Wrap\\server\\node_modules\\supports-color' ]
+172 silly reify moves {
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@eslint\\config-array': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\@eslint\\.config-array-u2YaDELH',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@eslint\\config-helpers': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\@eslint\\.config-helpers-ukl6M3GH',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@eslint\\core': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\@eslint\\.core-EfWurMcE',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@eslint\\eslintrc': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\@eslint\\.eslintrc-A9ErvLbt',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@eslint\\js': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\@eslint\\.js-4mEHGp0C',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@eslint\\object-schema': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\@eslint\\.object-schema-GRlvPa31',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@eslint\\plugin-kit': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\@eslint\\.plugin-kit-a2dwMbLQ',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\ansi-styles': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\.ansi-styles-TN8oEXzX',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\argparse': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\.argparse-JgRTbLEW',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\balanced-match': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\.balanced-match-dNlewysm',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\brace-expansion': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\.brace-expansion-18egHS4y',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\callsites': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\.callsites-2gZMBVqK',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\chalk': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\.chalk-4wvgU34C',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\color-convert': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\.color-convert-i6D2xZUO',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\color-name': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\.color-name-F1CN68tl',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\concat-map': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\.concat-map-NIFb0VpJ',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\eslint': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\.eslint-7PyVqboQ',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\.bin\\eslint': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\.bin\\.eslint-xzKD8Okm',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\.bin\\eslint.cmd': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\.bin\\.eslint.cmd-6bu0zz4U',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\.bin\\eslint.ps1': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\.bin\\.eslint.ps1-Uj0obwUe',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\eslint-scope': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\.eslint-scope-33LI087L',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\eslint-visitor-keys': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\.eslint-visitor-keys-dbipmOL8',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\espree': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\.espree-3sk5dhFl',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\globals': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\.globals-oltQt7d6',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\has-flag': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\.has-flag-WA1qUhED',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\import-fresh': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\.import-fresh-DAq92MEX',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\js-yaml': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\.js-yaml-pvw2ECrY',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\.bin\\js-yaml': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\.bin\\.js-yaml-hsXCj8wv',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\.bin\\js-yaml.cmd': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\.bin\\.js-yaml.cmd-xCseB6nJ',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\.bin\\js-yaml.ps1': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\.bin\\.js-yaml.ps1-d23QHKMb',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\lodash.merge': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\.lodash.merge-sMcp6Z3U',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\minimatch': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\.minimatch-4VFBOTQq',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\parent-module': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\.parent-module-7l3pFV2p',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\resolve-from': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\.resolve-from-eoYcJVyf',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\strip-json-comments': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\.strip-json-comments-Hq7iYSIN',
+172 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\supports-color': 'E:\\Project\\Starry-Wrap\\server\\node_modules\\.supports-color-tzsshnVc'
+172 silly reify }
+173 silly audit bulk request {
+173 silly audit   '@esbuild/aix-ppc64': [ '0.28.1' ],
+173 silly audit   '@esbuild/android-arm': [ '0.28.1' ],
+173 silly audit   '@esbuild/android-arm64': [ '0.28.1' ],
+173 silly audit   '@esbuild/android-x64': [ '0.28.1' ],
+173 silly audit   '@esbuild/darwin-arm64': [ '0.28.1' ],
+173 silly audit   '@esbuild/darwin-x64': [ '0.28.1' ],
+173 silly audit   '@esbuild/freebsd-arm64': [ '0.28.1' ],
+173 silly audit   '@esbuild/freebsd-x64': [ '0.28.1' ],
+173 silly audit   '@esbuild/linux-arm': [ '0.28.1' ],
+173 silly audit   '@esbuild/linux-arm64': [ '0.28.1' ],
+173 silly audit   '@esbuild/linux-ia32': [ '0.28.1' ],
+173 silly audit   '@esbuild/linux-loong64': [ '0.28.1' ],
+173 silly audit   '@esbuild/linux-mips64el': [ '0.28.1' ],
+173 silly audit   '@esbuild/linux-ppc64': [ '0.28.1' ],
+173 silly audit   '@esbuild/linux-riscv64': [ '0.28.1' ],
+173 silly audit   '@esbuild/linux-s390x': [ '0.28.1' ],
+173 silly audit   '@esbuild/linux-x64': [ '0.28.1' ],
+173 silly audit   '@esbuild/netbsd-arm64': [ '0.28.1' ],
+173 silly audit   '@esbuild/netbsd-x64': [ '0.28.1' ],
+173 silly audit   '@esbuild/openbsd-arm64': [ '0.28.1' ],
+173 silly audit   '@esbuild/openbsd-x64': [ '0.28.1' ],
+173 silly audit   '@esbuild/openharmony-arm64': [ '0.28.1' ],
+173 silly audit   '@esbuild/sunos-x64': [ '0.28.1' ],
+173 silly audit   '@esbuild/win32-arm64': [ '0.28.1' ],
+173 silly audit   '@esbuild/win32-ia32': [ '0.28.1' ],
+173 silly audit   '@esbuild/win32-x64': [ '0.28.1' ],
+173 silly audit   '@eslint-community/eslint-utils': [ '4.10.1' ],
+173 silly audit   'eslint-visitor-keys': [ '3.4.3', '5.0.1' ],
+173 silly audit   '@eslint-community/regexpp': [ '4.12.2' ],
+173 silly audit   '@humanfs/core': [ '0.19.2' ],
+173 silly audit   '@humanfs/node': [ '0.16.8' ],
+173 silly audit   '@humanfs/types': [ '0.15.0' ],
+173 silly audit   '@humanwhocodes/module-importer': [ '1.0.1' ],
+173 silly audit   '@humanwhocodes/retry': [ '0.4.3' ],
+173 silly audit   '@prisma/client': [ '6.19.3' ],
+173 silly audit   '@prisma/config': [ '6.19.3' ],
+173 silly audit   '@prisma/debug': [ '6.19.3' ],
+173 silly audit   '@prisma/engines': [ '6.19.3' ],
+173 silly audit   '@prisma/engines-version': [ '7.1.1-3.c2990dca591cba766e3b7ef5d9e8a84796e47ab7' ],
+173 silly audit   '@prisma/fetch-engine': [ '6.19.3' ],
+173 silly audit   '@prisma/get-platform': [ '6.19.3' ],
+173 silly audit   '@standard-schema/spec': [ '1.1.0' ],
+173 silly audit   '@types/bcryptjs': [ '2.4.6' ],
+173 silly audit   '@types/body-parser': [ '1.19.6' ],
+173 silly audit   '@types/connect': [ '3.4.38' ],
+173 silly audit   '@types/cors': [ '2.8.19' ],
+173 silly audit   '@types/estree': [ '1.0.9' ],
+173 silly audit   '@types/express': [ '5.0.6' ],
+173 silly audit   '@types/express-serve-static-core': [ '5.1.2' ],
+173 silly audit   '@types/http-errors': [ '2.0.5' ],
+173 silly audit   '@types/jsonwebtoken': [ '9.0.10' ],
+173 silly audit   '@types/morgan': [ '1.9.10' ],
+173 silly audit   '@types/ms': [ '2.1.0' ],
+173 silly audit   '@types/multer': [ '2.2.0' ],
+173 silly audit   '@types/node': [ '24.13.3' ],
+173 silly audit   '@types/qs': [ '6.15.1' ],
+173 silly audit   '@types/range-parser': [ '1.2.7' ],
+173 silly audit   '@types/send': [ '1.2.1' ],
+173 silly audit   '@types/serve-static': [ '2.2.0' ],
+173 silly audit   accepts: [ '2.0.0' ],
+173 silly audit   'append-field': [ '1.0.0' ],
+173 silly audit   'basic-auth': [ '2.0.1' ],
+173 silly audit   'safe-buffer': [ '5.1.2', '5.2.1' ],
+173 silly audit   bcryptjs: [ '3.0.3' ],
+173 silly audit   'body-parser': [ '2.3.0' ],
+173 silly audit   'content-type': [ '2.0.0', '1.0.5' ],
+173 silly audit   'buffer-equal-constant-time': [ '1.0.1' ],
+173 silly audit   'buffer-from': [ '1.1.2' ],
+173 silly audit   busboy: [ '1.6.0' ],
+173 silly audit   bytes: [ '3.1.2' ],
+173 silly audit   c12: [ '3.1.0' ],
+173 silly audit   dotenv: [ '16.6.1', '17.4.2' ],
+173 silly audit   'call-bind-apply-helpers': [ '1.0.2' ],
+173 silly audit   'call-bound': [ '1.0.4' ],
+173 silly audit   chokidar: [ '4.0.3' ],
+173 silly audit   citty: [ '0.1.6', '0.2.2' ],
+173 silly audit   'concat-stream': [ '2.0.0' ],
+173 silly audit   confbox: [ '0.2.4' ],
+173 silly audit   consola: [ '3.4.2' ],
+173 silly audit   'content-disposition': [ '1.1.0' ],
+173 silly audit   cookie: [ '0.7.2' ],
+173 silly audit   'cookie-signature': [ '1.2.2' ],
+173 silly audit   cors: [ '2.8.6' ],
+173 silly audit   'cross-spawn': [ '7.0.6' ],
+173 silly audit   debug: [ '4.4.3', '2.6.9' ],
+173 silly audit   'deep-is': [ '0.1.4' ],
+173 silly audit   'deepmerge-ts': [ '7.1.5' ],
+173 silly audit   defu: [ '6.1.7' ],
+173 silly audit   depd: [ '2.0.0' ],
+173 silly audit   destr: [ '2.0.5' ],
+173 silly audit   'dunder-proto': [ '1.0.1' ],
+173 silly audit   'ecdsa-sig-formatter': [ '1.0.11' ],
+173 silly audit   'ee-first': [ '1.1.1' ],
+173 silly audit   effect: [ '3.21.0' ],
+173 silly audit   empathic: [ '2.0.0' ],
+173 silly audit   encodeurl: [ '2.0.0' ],
+173 silly audit   'es-define-property': [ '1.0.1' ],
+173 silly audit   'es-errors': [ '1.3.0' ],
+173 silly audit   'es-object-atoms': [ '1.1.2' ],
+173 silly audit   esbuild: [ '0.28.1' ],
+173 silly audit   'escape-html': [ '1.0.3' ],
+173 silly audit   'escape-string-regexp': [ '4.0.0' ],
+173 silly audit   esquery: [ '1.7.0' ],
+173 silly audit   estraverse: [ '5.3.0' ],
+173 silly audit   esutils: [ '2.0.3' ],
+173 silly audit   etag: [ '1.8.1' ],
+173 silly audit   express: [ '5.2.1' ],
+173 silly audit   exsolve: [ '1.1.0' ],
+173 silly audit   'fast-check': [ '3.23.2' ],
+173 silly audit   'fast-levenshtein': [ '2.0.6' ],
+173 silly audit   'file-entry-cache': [ '8.0.0' ],
+173 silly audit   finalhandler: [ '2.1.1' ],
+173 silly audit   'find-up': [ '5.0.0' ],
+173 silly audit   'flat-cache': [ '4.0.1' ],
+173 silly audit   flatted: [ '3.4.3' ],
+173 silly audit   forwarded: [ '0.2.0' ],
+173 silly audit   fresh: [ '2.0.0' ],
+173 silly audit   fsevents: [ '2.3.3' ],
+173 silly audit   'function-bind': [ '1.1.2' ],
+173 silly audit   'get-intrinsic': [ '1.3.0' ],
+173 silly audit   'get-proto': [ '1.0.1' ],
+173 silly audit   giget: [ '2.0.0' ],
+173 silly audit   'glob-parent': [ '6.0.2' ],
+173 silly audit   gopd: [ '1.2.0' ],
+173 silly audit   'has-symbols': [ '1.1.0' ],
+173 silly audit   hasown: [ '2.0.4' ],
+173 silly audit   helmet: [ '8.3.0' ],
+173 silly audit   'http-errors': [ '2.0.1' ],
+173 silly audit   'iconv-lite': [ '0.7.3' ],
+173 silly audit   imurmurhash: [ '0.1.4' ],
+173 silly audit   inherits: [ '2.0.4' ],
+173 silly audit   'ipaddr.js': [ '1.9.1' ],
+173 silly audit   'is-extglob': [ '2.1.1' ],
+173 silly audit   'is-glob': [ '4.0.3' ],
+173 silly audit   'is-promise': [ '4.0.0' ],
+173 silly audit   isexe: [ '2.0.0' ],
+173 silly audit   jiti: [ '2.7.0' ],
+173 silly audit   'json-buffer': [ '3.0.1' ],
+173 silly audit   'json-stable-stringify-without-jsonify': [ '1.0.1' ],
+173 silly audit   jsonwebtoken: [ '9.0.3' ],
+173 silly audit   jwa: [ '2.0.1' ],
+173 silly audit   jws: [ '4.0.1' ],
+173 silly audit   keyv: [ '4.5.4' ],
+173 silly audit   levn: [ '0.4.1' ],
+173 silly audit   'locate-path': [ '6.0.0' ],
+173 silly audit   'lodash.includes': [ '4.3.0' ],
+173 silly audit   'lodash.isboolean': [ '3.0.3' ],
+173 silly audit   'lodash.isinteger': [ '4.0.4' ],
+173 silly audit   'lodash.isnumber': [ '3.0.3' ],
+173 silly audit   'lodash.isplainobject': [ '4.0.6' ],
+173 silly audit   'lodash.isstring': [ '4.0.1' ],
+173 silly audit   'lodash.once': [ '4.1.1' ],
+173 silly audit   'math-intrinsics': [ '1.1.0' ],
+173 silly audit   'media-typer': [ '1.1.1', '0.3.0' ],
+173 silly audit   'merge-descriptors': [ '2.0.0' ],
+173 silly audit   'mime-db': [ '1.54.0', '1.52.0' ],
+173 silly audit   'mime-types': [ '3.0.2', '2.1.35' ],
+173 silly audit   morgan: [ '1.11.0' ],
+173 silly audit   ms: [ '2.0.0', '2.1.3' ],
+173 silly audit   multer: [ '2.2.0' ],
+173 silly audit   'type-is': [ '1.6.18', '2.1.0' ],
+173 silly audit   'natural-compare': [ '1.4.0' ],
+173 silly audit   negotiator: [ '1.0.0' ],
+173 silly audit   'node-fetch-native': [ '1.6.7' ],
+173 silly audit   nypm: [ '0.6.8' ],
+173 silly audit   'object-assign': [ '4.1.1' ],
+173 silly audit   'object-inspect': [ '1.13.4' ],
+173 silly audit   ohash: [ '2.0.11' ],
+173 silly audit   'on-finished': [ '2.4.1' ],
+173 silly audit   'on-headers': [ '1.1.0' ],
+173 silly audit   once: [ '1.4.0' ],
+173 silly audit   optionator: [ '0.9.4' ],
+173 silly audit   'p-limit': [ '3.1.0' ],
+173 silly audit   'p-locate': [ '5.0.0' ],
+173 silly audit   parseurl: [ '1.3.3' ],
+173 silly audit   'path-exists': [ '4.0.0' ],
+173 silly audit   'path-key': [ '3.1.1' ],
+173 silly audit   'path-to-regexp': [ '8.4.2' ],
+173 silly audit   pathe: [ '2.0.3' ],
+173 silly audit   'perfect-debounce': [ '1.0.0' ],
+173 silly audit   'pkg-types': [ '2.3.1' ],
+173 silly audit   'prelude-ls': [ '1.2.1' ],
+173 silly audit   prisma: [ '6.19.3' ],
+173 silly audit   'proxy-addr': [ '2.0.7' ],
+173 silly audit   'pure-rand': [ '6.1.0' ],
+173 silly audit   qs: [ '6.15.3' ],
+173 silly audit   'range-parser': [ '1.3.0' ],
+173 silly audit   'raw-body': [ '3.0.2' ],
+173 silly audit   rc9: [ '2.1.2' ],
+173 silly audit   'readable-stream': [ '3.6.2' ],
+173 silly audit   readdirp: [ '4.1.2' ],
+173 silly audit   router: [ '2.2.0' ],
+173 silly audit   'safer-buffer': [ '2.1.2' ],
+173 silly audit   semver: [ '7.8.5' ],
+173 silly audit   send: [ '1.2.1' ],
+173 silly audit   'serve-static': [ '2.2.1' ],
+173 silly audit   setprototypeof: [ '1.2.0' ],
+173 silly audit   'shebang-command': [ '2.0.0' ],
+173 silly audit   'shebang-regex': [ '3.0.0' ],
+173 silly audit   'side-channel': [ '1.1.1' ],
+173 silly audit   'side-channel-list': [ '1.0.1' ],
+173 silly audit   'side-channel-map': [ '1.0.1' ],
+173 silly audit   'side-channel-weakmap': [ '1.0.2' ],
+173 silly audit   statuses: [ '2.0.2' ],
+173 silly audit   streamsearch: [ '1.1.0' ],
+173 silly audit   string_decoder: [ '1.3.0' ],
+173 silly audit   tinyexec: [ '1.2.4' ],
+173 silly audit   toidentifier: [ '1.0.1' ],
+173 silly audit   tsx: [ '4.23.1' ],
+173 silly audit   'type-check': [ '0.4.0' ],
+173 silly audit   typedarray: [ '0.0.6' ],
+173 silly audit   typescript: [ '5.9.3' ],
+173 silly audit   'undici-types': [ '7.18.2' ],
+173 silly audit   unpipe: [ '1.0.0' ],
+173 silly audit   'util-deprecate': [ '1.0.2' ],
+173 silly audit   vary: [ '1.1.2' ],
+173 silly audit   which: [ '2.0.2' ],
+173 silly audit   'word-wrap': [ '1.2.5' ],
+173 silly audit   wrappy: [ '1.0.2' ],
+173 silly audit   'yocto-queue': [ '0.1.0' ],
+173 silly audit   zod: [ '4.4.3' ],
+173 silly audit   eslint: [ '10.8.0' ],
+173 silly audit   '@eslint/config-array': [ '0.23.5' ],
+173 silly audit   '@eslint/config-helpers': [ '0.7.0' ],
+173 silly audit   '@eslint/core': [ '1.2.1' ],
+173 silly audit   '@eslint/plugin-kit': [ '0.7.2' ],
+173 silly audit   ajv: [ '6.15.0' ],
+173 silly audit   'eslint-scope': [ '9.1.2' ],
+173 silly audit   espree: [ '11.2.0' ],
+173 silly audit   'fast-deep-equal': [ '3.1.3' ],
+173 silly audit   ignore: [ '5.3.2' ],
+173 silly audit   minimatch: [ '10.2.5' ],
+173 silly audit   '@eslint/object-schema': [ '3.0.5' ],
+173 silly audit   '@types/json-schema': [ '7.0.15' ],
+173 silly audit   'fast-json-stable-stringify': [ '2.1.0' ],
+173 silly audit   'json-schema-traverse': [ '0.4.1' ],
+173 silly audit   'uri-js': [ '4.4.1' ],
+173 silly audit   '@types/esrecurse': [ '4.3.1' ],
+173 silly audit   esrecurse: [ '4.3.0' ],
+173 silly audit   acorn: [ '8.17.0' ],
+173 silly audit   'acorn-jsx': [ '5.3.2' ],
+173 silly audit   'brace-expansion': [ '5.0.8' ],
+173 silly audit   'balanced-match': [ '4.0.4' ],
+173 silly audit   punycode: [ '2.3.1' ]
+173 silly audit }
+174 verbose reify failed optional dependency E:\Project\Starry-Wrap\server\node_modules\fsevents
+175 silly reify mark deleted [ 'E:\\Project\\Starry-Wrap\\server\\node_modules\\fsevents' ]
+176 verbose reify failed optional dependency E:\Project\Starry-Wrap\server\node_modules\@esbuild\win32-ia32
+177 silly reify mark deleted [
+177 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@esbuild\\win32-ia32'
+177 silly reify ]
+178 verbose reify failed optional dependency E:\Project\Starry-Wrap\server\node_modules\@esbuild\win32-arm64
+179 silly reify mark deleted [
+179 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@esbuild\\win32-arm64'
+179 silly reify ]
+180 verbose reify failed optional dependency E:\Project\Starry-Wrap\server\node_modules\@esbuild\sunos-x64
+181 silly reify mark deleted [
+181 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@esbuild\\sunos-x64'
+181 silly reify ]
+182 verbose reify failed optional dependency E:\Project\Starry-Wrap\server\node_modules\@esbuild\openharmony-arm64
+183 silly reify mark deleted [
+183 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@esbuild\\openharmony-arm64'
+183 silly reify ]
+184 verbose reify failed optional dependency E:\Project\Starry-Wrap\server\node_modules\@esbuild\openbsd-x64
+185 silly reify mark deleted [
+185 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@esbuild\\openbsd-x64'
+185 silly reify ]
+186 verbose reify failed optional dependency E:\Project\Starry-Wrap\server\node_modules\@esbuild\openbsd-arm64
+187 silly reify mark deleted [
+187 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@esbuild\\openbsd-arm64'
+187 silly reify ]
+188 verbose reify failed optional dependency E:\Project\Starry-Wrap\server\node_modules\@esbuild\netbsd-x64
+189 silly reify mark deleted [
+189 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@esbuild\\netbsd-x64'
+189 silly reify ]
+190 verbose reify failed optional dependency E:\Project\Starry-Wrap\server\node_modules\@esbuild\netbsd-arm64
+191 silly reify mark deleted [
+191 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@esbuild\\netbsd-arm64'
+191 silly reify ]
+192 verbose reify failed optional dependency E:\Project\Starry-Wrap\server\node_modules\@esbuild\linux-x64
+193 silly reify mark deleted [
+193 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@esbuild\\linux-x64'
+193 silly reify ]
+194 verbose reify failed optional dependency E:\Project\Starry-Wrap\server\node_modules\@esbuild\linux-s390x
+195 silly reify mark deleted [
+195 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@esbuild\\linux-s390x'
+195 silly reify ]
+196 verbose reify failed optional dependency E:\Project\Starry-Wrap\server\node_modules\@esbuild\linux-riscv64
+197 silly reify mark deleted [
+197 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@esbuild\\linux-riscv64'
+197 silly reify ]
+198 verbose reify failed optional dependency E:\Project\Starry-Wrap\server\node_modules\@esbuild\linux-ppc64
+199 silly reify mark deleted [
+199 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@esbuild\\linux-ppc64'
+199 silly reify ]
+200 verbose reify failed optional dependency E:\Project\Starry-Wrap\server\node_modules\@esbuild\linux-mips64el
+201 silly reify mark deleted [
+201 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@esbuild\\linux-mips64el'
+201 silly reify ]
+202 verbose reify failed optional dependency E:\Project\Starry-Wrap\server\node_modules\@esbuild\linux-loong64
+203 silly reify mark deleted [
+203 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@esbuild\\linux-loong64'
+203 silly reify ]
+204 verbose reify failed optional dependency E:\Project\Starry-Wrap\server\node_modules\@esbuild\linux-ia32
+205 silly reify mark deleted [
+205 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@esbuild\\linux-ia32'
+205 silly reify ]
+206 verbose reify failed optional dependency E:\Project\Starry-Wrap\server\node_modules\@esbuild\linux-arm64
+207 silly reify mark deleted [
+207 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@esbuild\\linux-arm64'
+207 silly reify ]
+208 verbose reify failed optional dependency E:\Project\Starry-Wrap\server\node_modules\@esbuild\linux-arm
+209 silly reify mark deleted [
+209 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@esbuild\\linux-arm'
+209 silly reify ]
+210 verbose reify failed optional dependency E:\Project\Starry-Wrap\server\node_modules\@esbuild\freebsd-x64
+211 silly reify mark deleted [
+211 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@esbuild\\freebsd-x64'
+211 silly reify ]
+212 verbose reify failed optional dependency E:\Project\Starry-Wrap\server\node_modules\@esbuild\freebsd-arm64
+213 silly reify mark deleted [
+213 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@esbuild\\freebsd-arm64'
+213 silly reify ]
+214 verbose reify failed optional dependency E:\Project\Starry-Wrap\server\node_modules\@esbuild\darwin-x64
+215 silly reify mark deleted [
+215 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@esbuild\\darwin-x64'
+215 silly reify ]
+216 verbose reify failed optional dependency E:\Project\Starry-Wrap\server\node_modules\@esbuild\darwin-arm64
+217 silly reify mark deleted [
+217 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@esbuild\\darwin-arm64'
+217 silly reify ]
+218 verbose reify failed optional dependency E:\Project\Starry-Wrap\server\node_modules\@esbuild\android-x64
+219 silly reify mark deleted [
+219 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@esbuild\\android-x64'
+219 silly reify ]
+220 verbose reify failed optional dependency E:\Project\Starry-Wrap\server\node_modules\@esbuild\android-arm64
+221 silly reify mark deleted [
+221 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@esbuild\\android-arm64'
+221 silly reify ]
+222 verbose reify failed optional dependency E:\Project\Starry-Wrap\server\node_modules\@esbuild\android-arm
+223 silly reify mark deleted [
+223 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@esbuild\\android-arm'
+223 silly reify ]
+224 verbose reify failed optional dependency E:\Project\Starry-Wrap\server\node_modules\@esbuild\aix-ppc64
+225 silly reify mark deleted [
+225 silly reify   'E:\\Project\\Starry-Wrap\\server\\node_modules\\@esbuild\\aix-ppc64'
+225 silly reify ]
+226 http cache @types/esrecurse@https://registry.npmjs.org/@types/esrecurse/-/esrecurse-4.3.1.tgz 0ms (cache hit)
+227 http cache minimatch@https://registry.npmjs.org/minimatch/-/minimatch-10.2.5.tgz 0ms (cache hit)
+228 http cache espree@https://registry.npmjs.org/espree/-/espree-11.2.0.tgz 0ms (cache hit)
+229 http cache eslint-scope@https://registry.npmjs.org/eslint-scope/-/eslint-scope-9.1.2.tgz 0ms (cache hit)
+230 http cache eslint-visitor-keys@https://registry.npmjs.org/eslint-visitor-keys/-/eslint-visitor-keys-5.0.1.tgz 0ms (cache hit)
+231 http cache eslint@https://registry.npmjs.org/eslint/-/eslint-10.8.0.tgz 0ms (cache hit)
+232 http cache brace-expansion@https://registry.npmjs.org/brace-expansion/-/brace-expansion-5.0.8.tgz 0ms (cache hit)
+233 http cache balanced-match@https://registry.npmjs.org/balanced-match/-/balanced-match-4.0.4.tgz 0ms (cache hit)
+234 http cache @eslint/plugin-kit@https://registry.npmjs.org/@eslint/plugin-kit/-/plugin-kit-0.7.2.tgz 0ms (cache hit)
+235 http cache @eslint/object-schema@https://registry.npmjs.org/@eslint/object-schema/-/object-schema-3.0.5.tgz 0ms (cache hit)
+236 silly tarball no local data for @types/esrecurse@https://registry.npmjs.org/@types/esrecurse/-/esrecurse-4.3.1.tgz. Extracting by manifest.
+237 silly tarball no local data for minimatch@https://registry.npmjs.org/minimatch/-/minimatch-10.2.5.tgz. Extracting by manifest.
+238 silly tarball no local data for espree@https://registry.npmjs.org/espree/-/espree-11.2.0.tgz. Extracting by manifest.
+239 silly tarball no local data for eslint-scope@https://registry.npmjs.org/eslint-scope/-/eslint-scope-9.1.2.tgz. Extracting by manifest.
+240 silly tarball no local data for eslint-visitor-keys@https://registry.npmjs.org/eslint-visitor-keys/-/eslint-visitor-keys-5.0.1.tgz. Extracting by manifest.
+241 silly tarball no local data for eslint@https://registry.npmjs.org/eslint/-/eslint-10.8.0.tgz. Extracting by manifest.
+242 silly tarball no local data for brace-expansion@https://registry.npmjs.org/brace-expansion/-/brace-expansion-5.0.8.tgz. Extracting by manifest.
+243 silly tarball no local data for balanced-match@https://registry.npmjs.org/balanced-match/-/balanced-match-4.0.4.tgz. Extracting by manifest.
+244 silly tarball no local data for @eslint/plugin-kit@https://registry.npmjs.org/@eslint/plugin-kit/-/plugin-kit-0.7.2.tgz. Extracting by manifest.
+245 silly tarball no local data for @eslint/object-schema@https://registry.npmjs.org/@eslint/object-schema/-/object-schema-3.0.5.tgz. Extracting by manifest.
+246 http cache @eslint/config-array@https://registry.npmjs.org/@eslint/config-array/-/config-array-0.23.5.tgz 0ms (cache hit)
+247 http cache @eslint/core@https://registry.npmjs.org/@eslint/core/-/core-1.2.1.tgz 0ms (cache hit)
+248 http cache @eslint/config-helpers@https://registry.npmjs.org/@eslint/config-helpers/-/config-helpers-0.7.0.tgz 0ms (cache hit)
+249 silly tarball no local data for @eslint/config-array@https://registry.npmjs.org/@eslint/config-array/-/config-array-0.23.5.tgz. Extracting by manifest.
+250 silly tarball no local data for @eslint/core@https://registry.npmjs.org/@eslint/core/-/core-1.2.1.tgz. Extracting by manifest.
+251 silly tarball no local data for @eslint/config-helpers@https://registry.npmjs.org/@eslint/config-helpers/-/config-helpers-0.7.0.tgz. Extracting by manifest.
+252 http fetch GET 200 https://registry.npmjs.org/eslint-visitor-keys/-/eslint-visitor-keys-5.0.1.tgz 167ms (cache miss)
+253 http fetch GET 200 https://registry.npmjs.org/balanced-match/-/balanced-match-4.0.4.tgz 178ms (cache miss)
+254 http fetch GET 200 https://registry.npmjs.org/@eslint/core/-/core-1.2.1.tgz 162ms (cache miss)
+255 http fetch GET 200 https://registry.npmjs.org/espree/-/espree-11.2.0.tgz 344ms (cache miss)
+256 http fetch GET 200 https://registry.npmjs.org/brace-expansion/-/brace-expansion-5.0.8.tgz 345ms (cache miss)
+257 http fetch GET 200 https://registry.npmjs.org/@eslint/config-helpers/-/config-helpers-0.7.0.tgz 328ms (cache miss)
+258 http fetch GET 200 https://registry.npmjs.org/@types/esrecurse/-/esrecurse-4.3.1.tgz 353ms (cache miss)
+259 http fetch GET 200 https://registry.npmjs.org/eslint-scope/-/eslint-scope-9.1.2.tgz 354ms (cache miss)
+260 http fetch POST 200 https://registry.npmjs.org/-/npm/v1/security/advisories/bulk 413ms
+261 silly audit report {}
+262 http fetch GET 200 https://registry.npmjs.org/@eslint/config-array/-/config-array-0.23.5.tgz 394ms (cache miss)
+263 http fetch GET 200 https://registry.npmjs.org/@eslint/plugin-kit/-/plugin-kit-0.7.2.tgz 429ms (cache miss)
+264 http fetch GET 200 https://registry.npmjs.org/minimatch/-/minimatch-10.2.5.tgz 452ms (cache miss)
+265 http fetch GET 200 https://registry.npmjs.org/@eslint/object-schema/-/object-schema-3.0.5.tgz 666ms (cache miss)
+266 http fetch GET 200 https://registry.npmjs.org/eslint/-/eslint-10.8.0.tgz 1131ms (cache miss)
+267 silly ADD node_modules/@types/esrecurse
+268 silly ADD
+269 silly ADD
+270 silly ADD
+271 silly ADD
+272 silly ADD
+273 silly ADD
+274 silly ADD
+275 silly ADD
+276 silly ADD
+277 silly ADD
+278 silly ADD
+279 silly ADD
+280 silly ADD
+281 silly ADD
+282 silly ADD
+283 silly ADD
+284 silly ADD
+285 silly ADD
+286 silly ADD
+287 silly ADD
+288 silly ADD
+289 silly ADD
+290 silly ADD
+291 silly ADD
+292 silly ADD
+293 silly ADD
+294 silly REMOVE node_modules/supports-color
+295 silly REMOVE node_modules/strip-json-comments
+296 silly REMOVE node_modules/resolve-from
+297 silly REMOVE node_modules/parent-module
+298 silly CHANGE node_modules/minimatch
+299 silly REMOVE node_modules/lodash.merge
+300 silly REMOVE node_modules/js-yaml
+301 silly REMOVE node_modules/import-fresh
+302 silly REMOVE node_modules/has-flag
+303 silly REMOVE node_modules/globals
+304 silly CHANGE node_modules/espree
+305 silly CHANGE node_modules/eslint-visitor-keys
+306 silly CHANGE node_modules/eslint-scope
+307 silly CHANGE node_modules/eslint
+308 silly REMOVE node_modules/concat-map
+309 silly REMOVE node_modules/color-name
+310 silly REMOVE node_modules/color-convert
+311 silly REMOVE node_modules/chalk
+312 silly REMOVE node_modules/callsites
+313 silly CHANGE node_modules/brace-expansion
+314 silly CHANGE node_modules/balanced-match
+315 silly REMOVE node_modules/argparse
+316 silly REMOVE node_modules/ansi-styles
+317 silly CHANGE node_modules/@eslint/plugin-kit
+318 silly CHANGE node_modules/@eslint/object-schema
+319 silly REMOVE node_modules/@eslint/js
+320 silly REMOVE node_modules/@eslint/eslintrc
+321 silly CHANGE node_modules/@eslint/core
+322 silly CHANGE node_modules/@eslint/config-helpers
+323 silly CHANGE node_modules/@eslint/config-array
+324 verbose cwd E:\Project\Starry-Wrap\server
+325 verbose os Windows_NT 10.0.26200
+326 verbose node v22.18.0
+327 verbose npm  v10.9.3
+328 verbose exit 0
+329 info ok

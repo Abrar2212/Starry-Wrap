@@ -1,0 +1,30 @@
+import 'dotenv/config'
+import { createApp } from './app.js'
+import { env } from './config/env.js'
+import { pingDatabase, pool } from './infrastructure/database/mysql.js'
+import { initializeDatabase } from './infrastructure/database/schema.js'
+
+async function main() {
+  await initializeDatabase()
+  await pingDatabase()
+
+  const app = createApp()
+  const server = app.listen(env.port, () => {
+    console.log(`Server listening on http://localhost:${env.port}`)
+  })
+
+  const shutdown = async () => {
+    server.close(async () => {
+      await pool.end()
+      process.exit(0)
+    })
+  }
+
+  process.on('SIGINT', shutdown)
+  process.on('SIGTERM', shutdown)
+}
+
+void main().catch((error) => {
+  console.error(error)
+  process.exit(1)
+})
