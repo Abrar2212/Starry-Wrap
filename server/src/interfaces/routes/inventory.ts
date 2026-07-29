@@ -290,8 +290,11 @@ inventoryRouter.post('/products/:id/images', upload.array('images', 5), async (r
     if (!product) throw new AppError('Product not found', 404)
     const files = req.files as Express.Multer.File[]
     if (!files?.length) throw new AppError('Choose at least one image', 400)
+    await pool.query("DELETE FROM product_images WHERE product_id = ? AND image_url LIKE '/uploads/%'", [req.params.id])
     const images = await processImageUploads(files)
-    await Promise.all(images.map((imageUrl) => pool.query('INSERT INTO product_images (id, image_url, product_id) VALUES (UUID(), ?, ?)', [imageUrl, req.params.id])))
+    if (images.length > 0) {
+      await Promise.all(images.map((imageUrl) => pool.query('INSERT INTO product_images (id, image_url, product_id) VALUES (UUID(), ?, ?)', [imageUrl, req.params.id])))
+    }
     res.status(201).json({ message: 'Photos uploaded', images })
   } catch (error) { next(error) }
 })

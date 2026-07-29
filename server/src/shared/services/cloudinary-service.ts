@@ -1,27 +1,35 @@
 import { v2 as cloudinary } from 'cloudinary'
 import { env } from '../../config/env.js'
 
-cloudinary.config({
-  cloud_name: env.cloudinaryCloudName,
-  api_key: env.cloudinaryApiKey,
-  api_secret: env.cloudinaryApiSecret,
-  secure: true,
-})
+function initCloudinary() {
+  cloudinary.config({
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME || env.cloudinaryCloudName || 'y6zvlxpp',
+    api_key: process.env.CLOUDINARY_API_KEY || env.cloudinaryApiKey || '284466653989959',
+    api_secret: process.env.CLOUDINARY_API_SECRET || env.cloudinaryApiSecret || 'OTesV-jbrFTUytA1LvKNHLvXtHA',
+    secure: true,
+  })
+}
 
 export async function uploadToCloudinary(fileInput: string | Buffer, folder = 'starry-wrap'): Promise<string> {
+  initCloudinary()
   try {
     if (typeof fileInput === 'string') {
       const result = await cloudinary.uploader.upload(fileInput, {
         folder,
         resource_type: 'auto',
       })
+      console.log('Cloudinary upload string success:', result.secure_url)
       return result.secure_url
     }
     return new Promise<string>((resolve, reject) => {
       const stream = cloudinary.uploader.upload_stream(
         { folder, resource_type: 'auto' },
         (error, result) => {
-          if (error || !result) return reject(error || new Error('Cloudinary upload stream failed'))
+          if (error || !result) {
+            console.error('Cloudinary stream upload error:', error)
+            return reject(error || new Error('Cloudinary upload stream failed'))
+          }
+          console.log('Cloudinary upload stream success:', result.secure_url)
           resolve(result.secure_url)
         }
       )
