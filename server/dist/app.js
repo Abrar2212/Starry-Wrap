@@ -1,4 +1,5 @@
 import cookieParser from 'cookie-parser';
+import compression from 'compression';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import express from 'express';
@@ -14,6 +15,7 @@ dotenv.config();
 export function createApp() {
     const app = express();
     app.set('trust proxy', 1);
+    app.use(compression());
     app.use(helmet());
     const allowedOrigins = (env.clientUrl || 'http://localhost:5173')
         .split(',')

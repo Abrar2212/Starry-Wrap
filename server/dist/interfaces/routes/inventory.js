@@ -96,42 +96,100 @@ inventoryRouter.use(requireAuth);
 inventoryRouter.get('/products', async (req, res, next) => {
     try {
         const userId = req.user?.id;
-        const [products] = await pool.query(`
-      SELECT p.id, p.name, p.description, p.stock, p.minimum_stock AS minimumStock,
-             p.price, p.image_url, p.image_public_id, p.category_id AS categoryId, c.name AS categoryName, b.name AS brandName
-      FROM products p
-      LEFT JOIN categories c ON c.id = p.category_id
-      LEFT JOIN brands b ON b.id = p.brand_id
-      WHERE p.is_active = TRUE AND (p.user_id = ? OR p.user_id IS NULL)
-      ORDER BY p.name ASC`, [userId]);
-        if (products.length === 0) {
-            return res.json([]);
+        const page = Math.max(1, parseInt(req.query.page) || 1);
+        const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 50));
+        const offset = (page - 1) * limit;
+        const search = req.query.search || req.query.q || '';
+        const categoryId = req.query.categoryId || req.query.category || '';
+        const stockStatus = req.query.stockStatus || '';
+        const whereClauses = ['p.is_active = TRUE', '(p.user_id = ? OR p.user_id IS NULL)'];
+        const params = [userId];
+        if (search) {
+            whereClauses.push('(p.name LIKE ? OR c.name LIKE ?)');
+            const searchPattern = `%${String(search).trim()}%`;
+            params.push(searchPattern, searchPattern);
         }
-        const productIds = products.map((p) => p.id);
-        const [imageRows] = await pool.query('SELECT id, product_id, image_url, public_id FROM product_images WHERE product_id IN (?) ORDER BY created_at ASC', [productIds]);
-        const imagesByProduct = {};
-        for (const row of imageRows) {
-            if (isValidImageUrl(row.image_url)) {
-                if (!imagesByProduct[row.product_id]) {
-                    imagesByProduct[row.product_id] = [];
-                }
-                imagesByProduct[row.product_id].push(row.image_url);
-            }
+        if (categoryId) {
+            whereClauses.push('p.category_id = ?');
+            params.push(categoryId);
         }
-        res.json(products.map((product) => {
-            const dbImages = imagesByProduct[product.id] || [];
-            const primaryUrl = isValidImageUrl(product.image_url) ? product.image_url : (dbImages[0] || null);
-            const allImages = primaryUrl && !dbImages.includes(primaryUrl) ? [primaryUrl, ...dbImages] : (dbImages.length > 0 ? dbImages : (primaryUrl ? [primaryUrl] : []));
+        if (stockStatus === 'STOCK') {
+            whereClauses.push('p.stock > p.minimum_stock');
+        }
+        else if (stockStatus === 'RESTOCK') {
+            whereClauses.push('p.stock <= p.minimum_stock AND p.stock > 0');
+        }
+        else if (stockStatus === 'STOCK_OUT') {
+            whereClauses.push('p.stock <= 0');
+        }
+        const whereSql = whereClauses.join(' AND ');
+        const [[countRow]] = await pool.query(`SELECT COUNT(*) AS total FROM products p LEFT JOIN categories c ON c.id = p.category_id WHERE ${whereSql}`, params);
+        const total = Number(countRow?.total || 0);
+        const [products] = await pool.query(`SELECT p.id, p.name, p.price, p.stock, p.minimum_stock AS minimumStock,
+              p.image_url, p.category_id AS categoryId, c.name AS categoryName
+       FROM products p
+       LEFT JOIN categories c ON c.id = p.category_id
+       WHERE ${whereSql}
+       ORDER BY p.name ASC
+       LIMIT ? OFFSET ?`, [...params, limit, offset]);
+        res.setHeader('X-Total-Count', total.toString());
+        res.setHeader('X-Page', page.toString());
+        res.setHeader('X-Limit', limit.toString());
+        res.setHeader('X-Total-Pages', Math.ceil(total / limit).toString());
+        const formattedProducts = products.map((p) => {
+            const primaryUrl = (p.image_url && (p.image_url.startsWith('http://') || p.image_url.startsWith('https://')))
+                ? p.image_url
+                : null;
             return {
-                ...product,
+                id: p.id,
+                name: p.name,
+                description: null,
+                stock: Number(p.stock),
+                minimumStock: Number(p.minimumStock),
+                price: String(p.price),
+                categoryId: p.categoryId || null,
+                categoryName: p.categoryName || null,
+                brandName: null,
                 image_url: primaryUrl,
-                image_public_id: product.image_public_id,
-                stock: Number(product.stock),
-                minimumStock: Number(product.minimumStock),
-                price: String(product.price),
-                images: allImages,
+                image_public_id: null,
+                images: primaryUrl ? [primaryUrl] : [],
             };
-        }));
+        });
+        res.json(formattedProducts);
+    }
+    catch (error) {
+        next(error);
+    }
+});
+inventoryRouter.get('/products/:id', async (req, res, next) => {
+    try {
+        const userId = req.user?.id;
+        const [[product]] = await pool.query(`SELECT p.id, p.name, p.description, p.sku, p.barcode, p.price, p.cost_price, p.stock,
+              p.minimum_stock AS minimumStock, p.is_active, p.image_url, p.image_public_id,
+              p.category_id AS categoryId, c.name AS categoryName, p.brand_id AS brandId, b.name AS brandName,
+              p.created_at, p.updated_at
+       FROM products p
+       LEFT JOIN categories c ON c.id = p.category_id
+       LEFT JOIN brands b ON b.id = p.brand_id
+       WHERE p.id = ? AND (p.user_id = ? OR p.user_id IS NULL)`, [req.params.id, userId]);
+        if (!product)
+            throw new AppError('Product not found', 404);
+        const [imageRows] = await pool.query('SELECT image_url FROM product_images WHERE product_id = ? ORDER BY created_at ASC', [req.params.id]);
+        const dbImages = imageRows.map((r) => r.image_url).filter((u) => u && (u.startsWith('http://') || u.startsWith('https://')));
+        const primaryUrl = (product.image_url && (product.image_url.startsWith('http://') || product.image_url.startsWith('https://')))
+            ? product.image_url
+            : (dbImages[0] || null);
+        const allImages = primaryUrl && !dbImages.includes(primaryUrl)
+            ? [primaryUrl, ...dbImages]
+            : (dbImages.length > 0 ? dbImages : (primaryUrl ? [primaryUrl] : []));
+        res.json({
+            ...product,
+            stock: Number(product.stock),
+            minimumStock: Number(product.minimumStock),
+            price: String(product.price),
+            image_url: primaryUrl,
+            images: allImages,
+        });
     }
     catch (error) {
         next(error);

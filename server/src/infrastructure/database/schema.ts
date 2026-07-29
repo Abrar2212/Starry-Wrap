@@ -126,11 +126,30 @@ export async function initializeDatabase() {
   }
 
   try {
-    await pool.query(`UPDATE products SET image_url = NULL WHERE image_url IS NOT NULL AND image_url NOT LIKE 'http://%' AND image_url NOT LIKE 'https://%' AND image_url NOT LIKE 'data:image/%'`)
-    await pool.query(`DELETE FROM product_images WHERE image_url NOT LIKE 'http://%' AND image_url NOT LIKE 'https://%' AND image_url NOT LIKE 'data:image/%'`)
+    await pool.query(`UPDATE products SET image_url = NULL WHERE image_url IS NOT NULL AND image_url NOT LIKE 'http://%' AND image_url NOT LIKE 'https://%'`)
+    await pool.query(`DELETE FROM product_images WHERE image_url NOT LIKE 'http://%' AND image_url NOT LIKE 'https://%'`)
   } catch (err) {
     console.error('Image cleanup migration notice:', err)
   }
+
+  // Create performance indexes if missing
+  const addIndex = async (table: string, idxName: string, sql: string) => {
+    try {
+      const [rows] = await pool.query<RowDataPacket[]>(
+        `SELECT INDEX_NAME FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ?`,
+        [table, idxName]
+      )
+      if (rows.length === 0) {
+        await pool.query(sql)
+      }
+    } catch (e) {
+      // Ignore index creation error
+    }
+  }
+
+  await addIndex('products', 'idx_products_active_user_name', 'CREATE INDEX idx_products_active_user_name ON products (is_active, user_id, name)')
+  await addIndex('products', 'idx_products_category_id', 'CREATE INDEX idx_products_category_id ON products (category_id)')
+  await addIndex('product_images', 'idx_product_images_product_id', 'CREATE INDEX idx_product_images_product_id ON product_images (product_id)')
 
   await pool.query(`
     INSERT IGNORE INTO categories (id, name, slug, description) VALUES

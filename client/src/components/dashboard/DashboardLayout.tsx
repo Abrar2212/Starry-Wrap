@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { apiUrl } from '../../config'
+import { authFetch } from './api-client'
 import { DashboardFooter } from './DashboardFooter'
 import { MetricsGrid } from './MetricsGrid'
 import { ProductOverview } from './ProductOverview'
@@ -160,11 +161,30 @@ export function DashboardLayout() {
 
   useEffect(() => {
     if (!user) return
-    const timer = window.setInterval(() => void loadInventory(), 10000)
+    const timer = window.setInterval(() => void loadInventory(), 15000)
     return () => window.clearInterval(timer)
   }, [user, loadInventory])
 
-  const selectedProduct = products.find((product) => product.id === selectedId) ?? products[0] ?? null
+  const [productDetails, setProductDetails] = useState<InventoryProduct | null>(null)
+
+  useEffect(() => {
+    if (!selectedId) {
+      setProductDetails(null)
+      return
+    }
+    let isMounted = true
+    authFetch(`/api/inventory/products/${selectedId}`)
+      .then((res: Response) => (res.ok ? res.json() : null))
+      .then((data: InventoryProduct | null) => {
+        if (isMounted && data) setProductDetails(data)
+      })
+      .catch(() => {})
+    return () => {
+      isMounted = false
+    }
+  }, [selectedId])
+
+  const selectedProduct = productDetails || products.find((product) => product.id === selectedId) || products[0] || null
 
   const metrics: Metric[] = useMemo(
     () => [
