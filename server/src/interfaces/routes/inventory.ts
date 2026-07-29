@@ -10,7 +10,7 @@ import { AppError } from '../../shared/errors/AppError.js'
 import { env } from '../../config/env.js'
 import { AuthenticatedRequest, requireAuth } from '../middlewares/auth.js'
 
-import { deleteFromCloudinary } from '../../shared/services/cloudinary-service.js'
+import { uploadToCloudinary, deleteFromCloudinary } from '../../shared/services/cloudinary-service.js'
 import { upload } from '../../shared/services/upload.js'
 
 type ProductRow = RowDataPacket & {
@@ -19,15 +19,30 @@ type ProductRow = RowDataPacket & {
   image_url: string | null; image_public_id: string | null; imageUrls: string | null
 }
 
-function processImageUploads(files: Express.Multer.File[]): { url: string; publicId: string }[] {
+async function processImageUploads(files: Express.Multer.File[]): Promise<{ url: string; publicId: string }[]> {
   if (!files || files.length === 0) return []
-  return files
-    .filter((file) => file && ((file as any).path || (file as any).secure_url))
-    .map((file) => {
-      const url = (file as any).path || (file as any).secure_url || ''
-      const publicId = (file as any).filename || (file as any).public_id || ''
-      return { url, publicId }
-    })
+  const results: { url: string; publicId: string }[] = []
+  for (const file of files) {
+    if (!file) continue
+    if ((file as any).path || (file as any).secure_url) {
+      results.push({
+        url: (file as any).path || (file as any).secure_url,
+        publicId: (file as any).filename || (file as any).public_id || '',
+      })
+      continue
+    }
+    if (file.buffer && file.buffer.length > 0) {
+      try {
+        const cRes = await uploadToCloudinary(file.buffer)
+        if (cRes && cRes.secure_url) {
+          results.push({ url: cRes.secure_url, publicId: cRes.public_id })
+        }
+      } catch (err) {
+        console.error('Cloudinary buffer upload error:', err)
+      }
+    }
+  }
+  return results
 }
 
 const productSchema = z.object({
@@ -177,7 +192,7 @@ inventoryRouter.post('/products', upload.array('images', 5), async (req: Authent
     }
 
     const files = (req.files as Express.Multer.File[] | undefined) ?? []
-    const uploadedImages = processImageUploads(files)
+    const uploadedImages = await processImageUploads(files)
     const primary = uploadedImages[0]
     const primaryUrl = primary ? primary.url : null
     const primaryPublicId = primary ? primary.publicId : null
@@ -268,13 +283,17 @@ inventoryRouter.post('/products/:id/stock', async (req: AuthenticatedRequest, re
   } catch (error) { await connection.rollback(); next(error) } finally { connection.release() }
 })
 
-inventoryRouter.post('/upload', upload.single('image'), (req: AuthenticatedRequest, res) => {
-  const file = req.file as (Express.Multer.File & { path: string; filename: string }) | undefined
-  if (!file) throw new AppError('Choose an image to upload', 400)
-  res.json({
-    imageUrl: file.path,
-    publicId: file.filename,
-  })
+inventoryRouter.post('/upload', upload.single('image'), async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const file = req.file
+    if (!file) throw new AppError('Choose an image to upload', 400)
+    const images = await processImageUploads([file])
+    const img = images[0]
+    res.json({
+      imageUrl: img?.url || '',
+      publicId: img?.publicId || '',
+    })
+  } catch (error) { next(error) }
 })
 
 inventoryRouter.post('/products/:id/images', upload.array('images', 5), async (req: AuthenticatedRequest, res, next) => {
@@ -285,7 +304,7 @@ inventoryRouter.post('/products/:id/images', upload.array('images', 5), async (r
     const files = req.files as Express.Multer.File[]
     if (!files?.length) throw new AppError('Choose at least one image', 400)
     await pool.query("DELETE FROM product_images WHERE product_id = ? AND image_url LIKE '/uploads/%'", [req.params.id])
-    const uploadedImages = processImageUploads(files)
+    const uploadedImages = await processImageUploads(files)
     if (uploadedImages.length > 0) {
       const primary = uploadedImages[0]
       await pool.query('UPDATE products SET image_url = ?, image_public_id = ? WHERE id = ?', [primary.url, primary.publicId || null, req.params.id])

@@ -6,18 +6,35 @@ import { z } from 'zod';
 import { pool } from '../../infrastructure/database/mysql.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { requireAuth } from '../middlewares/auth.js';
-import { deleteFromCloudinary } from '../../shared/services/cloudinary-service.js';
+import { uploadToCloudinary, deleteFromCloudinary } from '../../shared/services/cloudinary-service.js';
 import { upload } from '../../shared/services/upload.js';
-function processImageUploads(files) {
+async function processImageUploads(files) {
     if (!files || files.length === 0)
         return [];
-    return files
-        .filter((file) => file && (file.path || file.secure_url))
-        .map((file) => {
-        const url = file.path || file.secure_url || '';
-        const publicId = file.filename || file.public_id || '';
-        return { url, publicId };
-    });
+    const results = [];
+    for (const file of files) {
+        if (!file)
+            continue;
+        if (file.path || file.secure_url) {
+            results.push({
+                url: file.path || file.secure_url,
+                publicId: file.filename || file.public_id || '',
+            });
+            continue;
+        }
+        if (file.buffer && file.buffer.length > 0) {
+            try {
+                const cRes = await uploadToCloudinary(file.buffer);
+                if (cRes && cRes.secure_url) {
+                    results.push({ url: cRes.secure_url, publicId: cRes.public_id });
+                }
+            }
+            catch (err) {
+                console.error('Cloudinary buffer upload error:', err);
+            }
+        }
+    }
+    return results;
 }
 const productSchema = z.object({
     name: z.string().trim().min(2, 'Item name must be at least 2 characters').max(255),
@@ -156,7 +173,7 @@ inventoryRouter.post('/products', upload.array('images', 5), async (req, res, ne
             minStock = input.minimumStock && input.minimumStock < finalStock ? input.minimumStock : Math.max(0, finalStock - 1);
         }
         const files = req.files ?? [];
-        const uploadedImages = processImageUploads(files);
+        const uploadedImages = await processImageUploads(files);
         const primary = uploadedImages[0];
         const primaryUrl = primary ? primary.url : null;
         const primaryPublicId = primary ? primary.publicId : null;
@@ -246,14 +263,21 @@ inventoryRouter.post('/products/:id/stock', async (req, res, next) => {
         connection.release();
     }
 });
-inventoryRouter.post('/upload', upload.single('image'), (req, res) => {
-    const file = req.file;
-    if (!file)
-        throw new AppError('Choose an image to upload', 400);
-    res.json({
-        imageUrl: file.path,
-        publicId: file.filename,
-    });
+inventoryRouter.post('/upload', upload.single('image'), async (req, res, next) => {
+    try {
+        const file = req.file;
+        if (!file)
+            throw new AppError('Choose an image to upload', 400);
+        const images = await processImageUploads([file]);
+        const img = images[0];
+        res.json({
+            imageUrl: img?.url || '',
+            publicId: img?.publicId || '',
+        });
+    }
+    catch (error) {
+        next(error);
+    }
 });
 inventoryRouter.post('/products/:id/images', upload.array('images', 5), async (req, res, next) => {
     try {
@@ -265,7 +289,7 @@ inventoryRouter.post('/products/:id/images', upload.array('images', 5), async (r
         if (!files?.length)
             throw new AppError('Choose at least one image', 400);
         await pool.query("DELETE FROM product_images WHERE product_id = ? AND image_url LIKE '/uploads/%'", [req.params.id]);
-        const uploadedImages = processImageUploads(files);
+        const uploadedImages = await processImageUploads(files);
         if (uploadedImages.length > 0) {
             const primary = uploadedImages[0];
             await pool.query('UPDATE products SET image_url = ?, image_public_id = ? WHERE id = ?', [primary.url, primary.publicId || null, req.params.id]);
