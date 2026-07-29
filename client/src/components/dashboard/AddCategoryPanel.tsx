@@ -31,18 +31,13 @@ export function AddCategoryPanel({ categories, onCategoryAdded, onSelectCategory
 
       if (response.ok) {
         const addedName = name.trim()
-        setMessage({ text: `Category "${addedName}" created successfully! Redirecting...`, isError: false })
+        setMessage({ text: `Category "${addedName}" created successfully!`, isError: false })
         setName('')
         setDescription('')
         onCategoryAdded(addedName)
 
-        if (onSelectCategory) {
-          setTimeout(() => {
-            onSelectCategory(addedName)
-            const el = document.getElementById('inventory')
-            if (el) el.scrollIntoView({ behavior: 'smooth' })
-          }, 400)
-        }
+        const el = document.getElementById('inventory')
+        if (el) el.scrollIntoView({ behavior: 'smooth' })
       } else {
         setMessage({ text: data.message || 'Failed to create category', isError: true })
       }

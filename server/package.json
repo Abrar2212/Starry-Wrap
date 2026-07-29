@@ -23,6 +23,7 @@
     "multer": "^2.0.2",
     "mysql2": "^3.23.1",
     "nodemailer": "^9.0.3",
+    "starry-wrap": "file:..",
     "zod": "^4.0.17"
   },
   "devDependencies": {

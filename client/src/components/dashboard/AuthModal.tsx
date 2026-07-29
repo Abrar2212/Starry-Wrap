@@ -69,7 +69,7 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login
         body: JSON.stringify({ email: email.trim(), code: verificationCode.trim() }),
       })
 
-      const data = await response.json()
+      const data = await response.json().catch(() => ({}))
       const token = data.accessToken || data.token
 
       if (response.ok && token && data.user) {
@@ -85,8 +85,9 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login
       } else {
         setMessage({ text: data.message || 'Invalid verification code', isError: true })
       }
-    } catch {
-      setMessage({ text: 'Network error. Please try again.', isError: true })
+    } catch (err: any) {
+      console.error('Verify email error:', err)
+      setMessage({ text: err?.message || 'Verification error. Please try again.', isError: true })
     } finally {
       setLoading(false)
     }
@@ -102,10 +103,11 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: email.trim() }),
       })
-      const data = await response.json()
+      const data = await response.json().catch(() => ({}))
       setMessage({ text: data.message || 'Resend request completed', isError: !response.ok })
-    } catch {
-      setMessage({ text: 'Error resending code. Please try again.', isError: true })
+    } catch (err: any) {
+      console.error('Resend code error:', err)
+      setMessage({ text: err?.message || 'Error resending code. Please try again.', isError: true })
     } finally {
       setResending(false)
     }
@@ -146,7 +148,7 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login
         body: JSON.stringify(bodyPayload),
       })
 
-      const data = await response.json()
+      const data = await response.json().catch(() => ({}))
 
       if (data.requiresVerification) {
         setMessage({ text: data.message || 'Verification required', isError: false })
@@ -169,8 +171,9 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login
       } else {
         setMessage({ text: data.message || 'Authentication failed. Please check your credentials.', isError: true })
       }
-    } catch {
-      setMessage({ text: 'Network error. Please try again.', isError: true })
+    } catch (err: any) {
+      console.error('Submit auth error:', err)
+      setMessage({ text: err?.message || 'Network error. Please try again.', isError: true })
     } finally {
       setLoading(false)
     }

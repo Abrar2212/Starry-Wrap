@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { authFetch } from './api-client'
+import { CustomSelect } from './CustomSelect'
 import type { Category, InventoryProduct } from './types'
 
 type EditProductModalProps = {
@@ -19,6 +20,17 @@ export function EditProductModal({ product, categories, isOpen, onClose, onProdu
   const [categoryId, setCategoryId] = useState('')
   const [description, setDescription] = useState('')
   const [loading, setLoading] = useState(false)
+
+  const statusOptions = [
+    { label: 'In Stock (Normal)', value: 'STOCK', icon: '🟢' },
+    { label: 'Restock (Low Stock Alert)', value: 'RESTOCK', icon: '🟠' },
+    { label: 'Stock Out (Zero Quantity)', value: 'STOCK_OUT', icon: '🔴' },
+  ]
+
+  const categoryOptions = [
+    { label: 'Uncategorized', value: '' },
+    ...categories.map((cat) => ({ label: cat.name, value: cat.id, icon: '🏷️' })),
+  ]
 
   useEffect(() => {
     if (product) {
@@ -131,25 +143,27 @@ export function EditProductModal({ product, categories, isOpen, onClose, onProdu
           </div>
 
           <div className="stock-form__grid">
-            <label>
-              <span>Stock Status</span>
-              <select value={stockStatus} onChange={(e) => setStockStatus(e.target.value as any)}>
-                <option value="STOCK">In Stock (Normal)</option>
-                <option value="RESTOCK">Restock (Low Stock Alert)</option>
-                <option value="STOCK_OUT">Stock Out (Zero Quantity)</option>
-              </select>
-            </label>
-            <label>
-              <span>Category</span>
-              <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-                <option value="">Uncategorized</option>
-                {categories.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div>
+              <span style={{ fontSize: '0.86rem', color: '#4f453f', fontWeight: 500, display: 'block', marginBottom: '8px' }}>
+                Stock Status
+              </span>
+              <CustomSelect
+                options={statusOptions}
+                value={stockStatus}
+                onChange={(val) => setStockStatus(val as any)}
+              />
+            </div>
+            <div>
+              <span style={{ fontSize: '0.86rem', color: '#4f453f', fontWeight: 500, display: 'block', marginBottom: '8px' }}>
+                Category
+              </span>
+              <CustomSelect
+                options={categoryOptions}
+                value={categoryId}
+                onChange={setCategoryId}
+                placeholder="Choose category..."
+              />
+            </div>
           </div>
 
           <label>

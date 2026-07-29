@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { authFetch } from './api-client'
+import { CustomSelect } from './CustomSelect'
 import { EditProductModal } from './EditProductModal'
 import type { Category, InventoryProduct } from './types'
 
@@ -26,6 +27,8 @@ export function AllProductsTable({
   const [category, setCategory] = useState(selectedCategory)
   const [editingProduct, setEditingProduct] = useState<InventoryProduct | null>(null)
   const [updatingId, setUpdatingId] = useState<string | null>(null)
+  const [currentPage, setCurrentPage] = useState(1)
+  const itemsPerPage = 10
 
   useEffect(() => {
     setCategory(selectedCategory)
@@ -33,8 +36,23 @@ export function AllProductsTable({
 
   const handleCategoryChange = (newCat: string) => {
     setCategory(newCat)
+    setCurrentPage(1)
     if (onCategoryChange) onCategoryChange(newCat)
   }
+
+  const filterCategoryOptions = useMemo(
+    () => [
+      { label: 'All categories', value: '' },
+      ...categories.map((cat) => ({ label: cat.name, value: cat.name, icon: '🏷️' })),
+    ],
+    [categories]
+  )
+
+  const statusOptions = [
+    { label: 'In Stock', value: 'STOCK', icon: '🟢' },
+    { label: 'Restock Needed', value: 'RESTOCK', icon: '🟠' },
+    { label: 'Stock Out', value: 'STOCK_OUT', icon: '🔴' },
+  ]
 
   const visibleProducts = useMemo(
     () =>
@@ -44,6 +62,17 @@ export function AllProductsTable({
       ),
     [products, query, category]
   )
+
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [query, category])
+
+  const totalPages = Math.max(1, Math.ceil(visibleProducts.length / itemsPerPage))
+
+  const paginatedProducts = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage
+    return visibleProducts.slice(start, start + itemsPerPage)
+  }, [visibleProducts, currentPage, itemsPerPage])
 
   const handleQuickStatusChange = async (product: InventoryProduct, newStatus: 'STOCK' | 'STOCK_OUT' | 'RESTOCK') => {
     setUpdatingId(product.id)
@@ -72,23 +101,23 @@ export function AllProductsTable({
     <section className="panel panel--table" id="inventory" aria-labelledby="products-title">
       <div className="panel__title-row">
         <h2 id="products-title">All products</h2>
-        <span>{visibleProducts.length} shown</span>
+        <span>
+          Page {currentPage} of {totalPages} ({visibleProducts.length} total)
+        </span>
       </div>
 
-      <div className="product-filters">
+      <div className="product-filters" style={{ display: 'grid', gridTemplateColumns: '1fr 220px', gap: '12px', alignItems: 'center' }}>
         <input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Filter by product name..."
         />
-        <select value={category} onChange={(event) => handleCategoryChange(event.target.value)}>
-          <option value="">All categories</option>
-          {categories.map((item) => (
-            <option key={item.id} value={item.name}>
-              {item.name}
-            </option>
-          ))}
-        </select>
+        <CustomSelect
+          options={filterCategoryOptions}
+          value={category}
+          onChange={handleCategoryChange}
+          placeholder="All categories"
+        />
       </div>
 
       <div className="table-wrap">
@@ -105,7 +134,7 @@ export function AllProductsTable({
             </tr>
           </thead>
           <tbody>
-            {visibleProducts.map((product) => {
+            {paginatedProducts.map((product) => {
               const currentStatus =
                 product.stock <= 0 ? 'STOCK_OUT' : product.stock <= product.minimumStock ? 'RESTOCK' : 'STOCK'
 
@@ -137,38 +166,14 @@ export function AllProductsTable({
                   <td onClick={() => onSelect(product.id)} style={{ cursor: 'pointer' }}>
                     <strong>{product.stock}</strong>
                   </td>
-                  <td>
-                    <select
+                  <td style={{ minWidth: '170px' }}>
+                    <CustomSelect
+                      options={statusOptions}
                       value={currentStatus}
                       disabled={updatingId === product.id}
-                      onChange={(e) =>
-                        handleQuickStatusChange(product, e.target.value as 'STOCK' | 'STOCK_OUT' | 'RESTOCK')
-                      }
-                      style={{
-                        padding: '4px 8px',
-                        borderRadius: '8px',
-                        fontSize: '0.82rem',
-                        fontWeight: 600,
-                        border: '1px solid rgba(129, 117, 110, 0.25)',
-                        background:
-                          currentStatus === 'RESTOCK'
-                            ? '#fef2f2'
-                            : currentStatus === 'STOCK_OUT'
-                            ? '#fff1f2'
-                            : '#f0fdf4',
-                        color:
-                          currentStatus === 'RESTOCK'
-                            ? '#991b1b'
-                            : currentStatus === 'STOCK_OUT'
-                            ? '#9f1239'
-                            : '#166534',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <option value="STOCK">🟢 In Stock</option>
-                      <option value="RESTOCK">🟠 Restock Needed</option>
-                      <option value="STOCK_OUT">🔴 Stock Out</option>
-                    </select>
+                      onChange={(val) => handleQuickStatusChange(product, val as 'STOCK' | 'STOCK_OUT' | 'RESTOCK')}
+                      style={{ minWidth: '160px' }}
+                    />
                   </td>
                   <td style={{ textAlign: 'right' }}>
                     <button
@@ -193,6 +198,58 @@ export function AllProductsTable({
           </tbody>
         </table>
       </div>
+
+      {visibleProducts.length > 0 && (
+        <div
+          className="pagination-bar"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginTop: '16px',
+            flexWrap: 'wrap',
+            gap: '12px',
+            paddingTop: '12px',
+            borderTop: '1px solid rgba(129, 117, 110, 0.15)',
+          }}
+        >
+          <small style={{ color: '#4f453f', fontWeight: 500 }}>
+            Showing {Math.min((currentPage - 1) * itemsPerPage + 1, visibleProducts.length)}–
+            {Math.min(currentPage * itemsPerPage, visibleProducts.length)} of {visibleProducts.length} items
+          </small>
+          <div className="pagination-controls" style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+            <button
+              type="button"
+              className="button-secondary"
+              disabled={currentPage === 1}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              style={{ padding: '6px 12px', fontSize: '0.82rem', borderRadius: '8px', cursor: currentPage === 1 ? 'not-allowed' : 'pointer', opacity: currentPage === 1 ? 0.6 : 1 }}
+            >
+              ← Previous
+            </button>
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
+              <button
+                key={pageNum}
+                type="button"
+                className={pageNum === currentPage ? 'button-primary' : 'button-secondary'}
+                onClick={() => setCurrentPage(pageNum)}
+                style={{ padding: '6px 12px', fontSize: '0.82rem', borderRadius: '8px', cursor: 'pointer' }}
+              >
+                {pageNum}
+              </button>
+            ))}
+            <button
+              type="button"
+              className="button-secondary"
+              disabled={currentPage === totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              style={{ padding: '6px 12px', fontSize: '0.82rem', borderRadius: '8px', cursor: currentPage === totalPages ? 'not-allowed' : 'pointer', opacity: currentPage === totalPages ? 0.6 : 1 }}
+            >
+              Next →
+            </button>
+          </div>
+        </div>
+      )}
 
       <EditProductModal
         product={editingProduct}

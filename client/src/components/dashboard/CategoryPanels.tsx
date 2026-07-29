@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { authFetch } from './api-client'
+import { CustomSelect } from './CustomSelect'
 import type { Category } from './types'
 
 type Props = {
@@ -12,6 +13,19 @@ type Props = {
 export function CategoryPanels({ categories, onProductAdded, onShowToast }: Props) {
   const [loading, setLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [stockStatus, setStockStatus] = useState('STOCK')
+  const [categoryId, setCategoryId] = useState('')
+
+  const statusOptions = [
+    { label: 'Stock (In Stock)', value: 'STOCK', icon: '🟢' },
+    { label: 'Restock (Low Stock Alert)', value: 'RESTOCK', icon: '🟠' },
+    { label: 'Stock Out', value: 'STOCK_OUT', icon: '🔴' },
+  ]
+
+  const categoryOptions = [
+    { label: 'Uncategorized', value: '' },
+    ...categories.map((cat) => ({ label: cat.name, value: cat.id, icon: '🏷️' })),
+  ]
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -19,11 +33,16 @@ export function CategoryPanels({ categories, onProductAdded, onShowToast }: Prop
     setLoading(true)
     setErrorMessage(null)
     const form = new FormData(formElement)
+    form.set('stockStatus', stockStatus)
+    form.set('categoryId', categoryId)
+
     try {
       const response = await authFetch('/api/inventory/products', { method: 'POST', body: form })
       const body = await response.json()
       if (response.ok) {
         formElement?.reset()
+        setStockStatus('STOCK')
+        setCategoryId('')
         onProductAdded(body.id)
         if (onShowToast) onShowToast('Product added successfully!', 'success')
         const el = document.getElementById('inventory')
@@ -65,25 +84,29 @@ export function CategoryPanels({ categories, onProductAdded, onShowToast }: Prop
           </div>
 
           <div className="stock-form__grid">
-            <label>
-              <span>Stock Status</span>
-              <select name="stockStatus" defaultValue="STOCK">
-                <option value="STOCK">Stock (In Stock)</option>
-                <option value="STOCK_OUT">Stock Out</option>
-                <option value="RESTOCK">Restock (Low Stock Alert)</option>
-              </select>
-            </label>
-            <label>
-              <span>Category</span>
-              <select name="categoryId" defaultValue="">
-                <option value="">Uncategorized</option>
-                {categories.map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {category.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div>
+              <span style={{ fontSize: '0.86rem', color: '#4f453f', fontWeight: 500, display: 'block', marginBottom: '8px' }}>
+                Stock Status
+              </span>
+              <CustomSelect
+                options={statusOptions}
+                value={stockStatus}
+                onChange={setStockStatus}
+                name="stockStatus"
+              />
+            </div>
+            <div>
+              <span style={{ fontSize: '0.86rem', color: '#4f453f', fontWeight: 500, display: 'block', marginBottom: '8px' }}>
+                Category
+              </span>
+              <CustomSelect
+                options={categoryOptions}
+                value={categoryId}
+                onChange={setCategoryId}
+                placeholder="Choose category..."
+                name="categoryId"
+              />
+            </div>
           </div>
 
           <label>

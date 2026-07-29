@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { authFetch } from './api-client'
+import { CustomSelect } from './CustomSelect'
 import type { InventoryProduct } from './types'
 
 type PricingCardProps = {
@@ -75,6 +76,11 @@ export function PricingCard({ product, products, onSelectProduct, onInventoryUpd
     }
   }
 
+  const productOptions = products.map((p) => ({
+    label: `${p.name} (${p.stock} in stock)`,
+    value: p.id,
+  }))
+
   return (
     <section className="panel panel--pricing" aria-labelledby="pricing-title">
       <div className="panel__title-row" style={{ marginBottom: '12px' }}>
@@ -88,24 +94,11 @@ export function PricingCard({ product, products, onSelectProduct, onInventoryUpd
         <label style={{ fontSize: '0.8rem', color: '#4f453f', display: 'block', marginBottom: '4px' }}>
           Select Active Product:
         </label>
-        <select
+        <CustomSelect
+          options={productOptions}
           value={product.id}
-          onChange={(e) => onSelectProduct(e.target.value)}
-          style={{
-            width: '100%',
-            padding: '8px 12px',
-            borderRadius: '12px',
-            border: '1px solid rgba(129, 117, 110, 0.25)',
-            background: '#fff8f5',
-            fontWeight: 600,
-          }}
-        >
-          {products.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name} ({p.stock} in stock)
-            </option>
-          ))}
-        </select>
+          onChange={onSelectProduct}
+        />
       </div>
 
       <div className="pricing-summary" style={{ marginBottom: '14px', background: '#fff8f5', padding: '12px', borderRadius: '14px', border: '1px solid rgba(129, 117, 110, 0.15)' }}>

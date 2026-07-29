@@ -1,42 +1,81 @@
 import { useEffect, useState } from 'react'
+import { CustomSelect } from './CustomSelect'
 import type { InventoryProduct } from './types'
 
 type Props = { products: InventoryProduct[]; selectedId: string; onComplete: () => void }
+
 export function StockManagementForm({ products, selectedId, onComplete }: Props) {
   const [productId, setProductId] = useState(selectedId)
   const [type, setType] = useState<'IN' | 'OUT' | 'ADJUSTMENT'>('IN')
   const [quantity, setQuantity] = useState(1)
   const [note, setNote] = useState('')
   const [message, setMessage] = useState('')
+
   useEffect(() => setProductId(selectedId), [selectedId])
+
+  const productOptions = [
+    { label: 'Select a product', value: '' },
+    ...products.map((p) => ({
+      label: `${p.name} (${p.stock} in stock)`,
+      value: p.id,
+      icon: '📦',
+    })),
+  ]
+
+  const typeOptions = [
+    { label: 'Stock received (+)', value: 'IN', icon: '📥' },
+    { label: 'Stock sold / removed (-)', value: 'OUT', icon: '📤' },
+    { label: 'Inventory audit count (+)', value: 'ADJUSTMENT', icon: '📋' },
+  ]
+
   async function submit(event: React.FormEvent) {
-    event.preventDefault(); setMessage('')
-    const response = await fetch(`/api/inventory/products/${productId}/stock`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type, quantity, note }) })
+    event.preventDefault()
+    if (!productId) {
+      setMessage('Please select a product.')
+      return
+    }
+    setMessage('')
+    const response = await fetch(`/api/inventory/products/${productId}/stock`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type, quantity, note }),
+    })
     const body = await response.json()
     setMessage(response.ok ? 'Stock updated.' : body.message ?? 'Unable to update stock.')
-    if (response.ok) { setNote(''); onComplete() }
+    if (response.ok) {
+      setNote('')
+      onComplete()
+    }
   }
+
   return (
     <section className="panel panel--form" aria-labelledby="stock-title">
       <h2 id="stock-title">Quick stock management</h2>
 
       <form className="stock-form" onSubmit={submit}>
         <div className="stock-form__grid">
-          <label>
-            <span>Product</span>
-            <select value={productId} onChange={(event) => setProductId(event.target.value)} required>
-              <option value="">Select a product</option>
-              {products.map((product) => <option key={product.id} value={product.id}>{product.name} ({product.stock})</option>)}
-            </select>
-          </label>
-          <label>
-            <span>Adjustment type</span>
-            <select value={type} onChange={(event) => setType(event.target.value as typeof type)}>
-              <option value="IN">Stock received (+)</option>
-              <option value="OUT">Stock sold / removed (-)</option>
-              <option value="ADJUSTMENT">Inventory count (+)</option>
-            </select>
-          </label>
+          <div>
+            <span style={{ fontSize: '0.86rem', color: '#4f453f', fontWeight: 500, display: 'block', marginBottom: '8px' }}>
+              Product
+            </span>
+            <CustomSelect
+              options={productOptions}
+              value={productId}
+              onChange={setProductId}
+              placeholder="Choose product..."
+            />
+          </div>
+
+          <div>
+            <span style={{ fontSize: '0.86rem', color: '#4f453f', fontWeight: 500, display: 'block', marginBottom: '8px' }}>
+              Adjustment type
+            </span>
+            <CustomSelect
+              options={typeOptions}
+              value={type}
+              onChange={(val) => setType(val as any)}
+            />
+          </div>
 
           <label>
             <span>Quantity</span>
@@ -53,7 +92,7 @@ export function StockManagementForm({ products, selectedId, onComplete }: Props)
           <button type="submit" className="button-primary">
             Commit changes
           </button>
-          {message && <span role="status">{message}</span>}
+          {message && <span role="status" style={{ fontWeight: 600, alignSelf: 'center' }}>{message}</span>}
         </div>
       </form>
     </section>
