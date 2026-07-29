@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { API_URL } from './../../config';
 import { faEnvelope, faEye, faEyeSlash, faTimes } from '@fortawesome/free-solid-svg-icons'
 import type { AuthUser } from './types'
 
@@ -64,7 +65,7 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login
     setLoading(true)
 
     try {
-      const response = await fetch('/api/auth/verify-email', {
+      const response = await fetch(`${API_URL}/api/auth/verify-email`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -100,7 +101,7 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login
     setResending(true)
     setMessage(null)
     try {
-      const response = await fetch('/api/auth/resend-code', {
+      const response = await fetch(`${API_URL}/api/auth/resend-code`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: email.trim() }),
@@ -137,7 +138,7 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login
     setLoading(true)
 
     try {
-      const endpoint = mode === 'signup' ? '/api/auth/signup' : '/api/auth/login'
+      const endpoint = mode === 'signup' ? `${API_URL}/api/auth/signup` : `${API_URL}/api/auth/login`
       const bodyPayload =
         mode === 'signup'
           ? { name: name.trim(), email: email.trim(), password }
