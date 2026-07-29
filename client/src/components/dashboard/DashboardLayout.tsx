@@ -168,15 +168,14 @@ export function DashboardLayout() {
   const [productDetails, setProductDetails] = useState<InventoryProduct | null>(null)
 
   useEffect(() => {
-    if (!selectedId) {
-      setProductDetails(null)
-      return
-    }
+    setProductDetails(null)
+    if (!selectedId) return
+
     let isMounted = true
     authFetch(`/api/inventory/products/${selectedId}`)
       .then((res: Response) => (res.ok ? res.json() : null))
       .then((data: InventoryProduct | null) => {
-        if (isMounted && data) setProductDetails(data)
+        if (isMounted && data && data.id === selectedId) setProductDetails(data)
       })
       .catch(() => {})
     return () => {
@@ -184,7 +183,8 @@ export function DashboardLayout() {
     }
   }, [selectedId])
 
-  const selectedProduct = productDetails || products.find((product) => product.id === selectedId) || products[0] || null
+  const fallbackProduct = products.find((product) => product.id === selectedId) || products[0] || null
+  const selectedProduct = (productDetails && productDetails.id === selectedId) ? productDetails : fallbackProduct
 
   const refreshSelectedProduct = useCallback((targetId?: string) => {
     const idToFetch = targetId || selectedId
