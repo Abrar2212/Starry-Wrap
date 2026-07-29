@@ -16,6 +16,7 @@ type Props = {
   placeholder?: string
   name?: string
   disabled?: boolean
+  direction?: 'auto' | 'down' | 'up'
   style?: React.CSSProperties
 }
 
@@ -26,9 +27,11 @@ export function CustomSelect({
   placeholder = 'Select option...',
   name,
   disabled = false,
+  direction = 'auto',
   style,
 }: Props) {
   const [isOpen, setIsOpen] = useState(false)
+  const [isDropUp, setIsDropUp] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
 
   const selectedOption = options.find((opt) => opt.value === value)
@@ -43,10 +46,29 @@ export function CustomSelect({
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
+  useEffect(() => {
+    if (isOpen && containerRef.current) {
+      if (direction === 'up') {
+        setIsDropUp(true)
+      } else if (direction === 'down') {
+        setIsDropUp(false)
+      } else {
+        const rect = containerRef.current.getBoundingClientRect()
+        const spaceBelow = window.innerHeight - rect.bottom
+        const spaceAbove = rect.top
+        if (spaceBelow < 210 && spaceAbove > 150) {
+          setIsDropUp(true)
+        } else {
+          setIsDropUp(false)
+        }
+      }
+    }
+  }, [isOpen, direction])
+
   return (
     <div
       ref={containerRef}
-      className={`custom-select-container ${isOpen ? 'is-open' : ''} ${disabled ? 'is-disabled' : ''}`}
+      className={`custom-select-container ${isOpen ? 'is-open' : ''} ${isDropUp ? 'is-drop-up' : ''} ${disabled ? 'is-disabled' : ''}`}
       style={{ position: 'relative', width: '100%', ...style }}
     >
       {/* Hidden input for HTML form submissions */}

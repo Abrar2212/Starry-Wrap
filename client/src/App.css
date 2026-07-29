@@ -1260,6 +1260,24 @@ select option {
   animation: fadeInDown 140ms ease-out;
 }
 
+.custom-select-container.is-drop-up .custom-select-dropdown {
+  top: auto;
+  bottom: calc(100% + 6px);
+  box-shadow: 0 -10px 30px rgba(38, 23, 12, 0.18);
+  animation: fadeInUp 140ms ease-out;
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .custom-select-menu {
   list-style: none;
   margin: 0;
