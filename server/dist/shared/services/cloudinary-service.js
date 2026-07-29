@@ -16,8 +16,8 @@ export async function uploadToCloudinary(fileInput, folder = 'starry-wrap') {
                 folder,
                 resource_type: 'auto',
             });
-            console.log('Cloudinary upload string success:', result.secure_url);
-            return result.secure_url;
+            console.log('Cloudinary upload string success:', result.secure_url, result.public_id);
+            return { secure_url: result.secure_url, public_id: result.public_id };
         }
         return new Promise((resolve, reject) => {
             const stream = cloudinary.uploader.upload_stream({ folder, resource_type: 'auto' }, (error, result) => {
@@ -25,8 +25,8 @@ export async function uploadToCloudinary(fileInput, folder = 'starry-wrap') {
                     console.error('Cloudinary stream upload error:', error);
                     return reject(error || new Error('Cloudinary upload stream failed'));
                 }
-                console.log('Cloudinary upload stream success:', result.secure_url);
-                resolve(result.secure_url);
+                console.log('Cloudinary upload stream success:', result.secure_url, result.public_id);
+                resolve({ secure_url: result.secure_url, public_id: result.public_id });
             });
             stream.end(fileInput);
         });
@@ -34,5 +34,19 @@ export async function uploadToCloudinary(fileInput, folder = 'starry-wrap') {
     catch (error) {
         console.error('Cloudinary upload error:', error);
         throw error;
+    }
+}
+export async function deleteFromCloudinary(publicId) {
+    if (!publicId)
+        return false;
+    initCloudinary();
+    try {
+        const result = await cloudinary.uploader.destroy(publicId);
+        console.log(`Cloudinary destroy public_id (${publicId}):`, result.result);
+        return result.result === 'ok';
+    }
+    catch (error) {
+        console.error('Cloudinary destroy error:', error);
+        return false;
     }
 }

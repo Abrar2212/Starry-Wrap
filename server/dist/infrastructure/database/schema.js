@@ -100,6 +100,11 @@ export async function initializeDatabase() {
     if (prodUserCol.length === 0) {
         await pool.query('ALTER TABLE products ADD COLUMN user_id CHAR(36) NULL AFTER brand_id');
     }
+    const [prodImgUrlCol] = await pool.query('SHOW COLUMNS FROM products LIKE \'image_url\'');
+    if (prodImgUrlCol.length === 0) {
+        await pool.query('ALTER TABLE products ADD COLUMN image_url LONGTEXT NULL AFTER description');
+        await pool.query('ALTER TABLE products ADD COLUMN image_public_id VARCHAR(255) NULL AFTER image_url');
+    }
     const [balanceColumn] = await pool.query('SHOW COLUMNS FROM stock_movements LIKE \'balance_after\'');
     if (balanceColumn.length === 0) {
         await pool.query('ALTER TABLE stock_movements ADD COLUMN balance_after INT NULL AFTER quantity');

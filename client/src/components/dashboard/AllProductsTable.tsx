@@ -150,22 +150,23 @@ export function AllProductsTable({
             {paginatedProducts.map((product) => {
               const currentStatus =
                 product.stock <= 0 ? 'STOCK_OUT' : product.stock <= product.minimumStock ? 'RESTOCK' : 'STOCK'
+              const thumbUrl = product.image_url || product.images[0]
 
               return (
                 <tr key={product.id} className="product-row">
                   <td onClick={() => onSelect(product.id)} style={{ cursor: 'pointer' }}>
-                    {product.images[0] ? (
+                    {thumbUrl ? (
                       <div className="product-photo-cell">
                         <img
                           className="product-thumb"
-                          src={apiUrl(product.images[0])}
+                          src={apiUrl(thumbUrl)}
                           alt={`${product.name} thumbnail`}
                           onError={(e) => {
                             e.currentTarget.style.display = 'none'
                           }}
                         />
                         <small>
-                          {product.images.length} photo{product.images.length === 1 ? '' : 's'}
+                          {product.images.length || 1} photo{product.images.length === 1 ? '' : 's'}
                         </small>
                       </div>
                     ) : (

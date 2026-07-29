@@ -47,5 +47,7 @@ export type InventoryProduct = {
   categoryName: string | null
   categoryId?: string | null
   brandName: string | null
+  image_url?: string | null
+  image_public_id?: string | null
   images: string[]
 }

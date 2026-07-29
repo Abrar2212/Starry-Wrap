@@ -10,11 +10,12 @@ import { AppError } from '../../shared/errors/AppError.js'
 import { env } from '../../config/env.js'
 import { AuthenticatedRequest, requireAuth } from '../middlewares/auth.js'
 
-import { uploadToCloudinary } from '../../shared/services/cloudinary-service.js'
+import { uploadToCloudinary, deleteFromCloudinary } from '../../shared/services/cloudinary-service.js'
 
 type ProductRow = RowDataPacket & {
   id: string; name: string; description: string | null; stock: number
-  minimumStock: number; price: string; categoryName: string | null; categoryId: string | null; brandName: string | null; imageUrls: string | null
+  minimumStock: number; price: string; categoryName: string | null; categoryId: string | null; brandName: string | null
+  image_url: string | null; image_public_id: string | null; imageUrls: string | null
 }
 
 const upload = multer({
@@ -43,18 +44,18 @@ function fileToDataUrl(file: Express.Multer.File): string {
   return ''
 }
 
-async function processImageUploads(files: Express.Multer.File[]): Promise<string[]> {
+async function processImageUploads(files: Express.Multer.File[]): Promise<{ url: string; publicId: string }[]> {
   if (!files || files.length === 0) return []
-  const imageUrls: string[] = []
+  const results: { url: string; publicId: string }[] = []
   for (const file of files) {
     if (!file || file.size <= 0) continue
     const dataUrl = fileToDataUrl(file)
     try {
       const inputToUpload = file.buffer ?? file.path ?? dataUrl
       if (inputToUpload) {
-        const cUrl = await uploadToCloudinary(inputToUpload)
-        if (cUrl) {
-          imageUrls.push(cUrl)
+        const cRes = await uploadToCloudinary(inputToUpload)
+        if (cRes && cRes.secure_url) {
+          results.push({ url: cRes.secure_url, publicId: cRes.public_id })
           continue
         }
       }
@@ -62,10 +63,10 @@ async function processImageUploads(files: Express.Multer.File[]): Promise<string
       console.error('Cloudinary upload error, using Data URI fallback:', err)
     }
     if (dataUrl) {
-      imageUrls.push(dataUrl)
+      results.push({ url: dataUrl, publicId: '' })
     }
   }
-  return imageUrls
+  return results
 }
 
 const productSchema = z.object({
@@ -129,15 +130,28 @@ inventoryRouter.get('/products', async (req: AuthenticatedRequest, res, next) =>
     const userId = req.user?.id
     const [rows] = await pool.query<ProductRow[]>(`
       SELECT p.id, p.name, p.description, p.stock, p.minimum_stock AS minimumStock,
-             p.price, p.category_id AS categoryId, c.name AS categoryName, b.name AS brandName,
+             p.price, p.image_url, p.image_public_id, p.category_id AS categoryId, c.name AS categoryName, b.name AS brandName,
              GROUP_CONCAT(pi.image_url ORDER BY pi.created_at SEPARATOR '|') AS imageUrls
       FROM products p LEFT JOIN categories c ON c.id = p.category_id
       LEFT JOIN brands b ON b.id = p.brand_id
       LEFT JOIN product_images pi ON pi.product_id = p.id
       WHERE p.is_active = TRUE AND p.user_id = ?
-      GROUP BY p.id, p.name, p.description, p.stock, p.minimum_stock, p.price, p.category_id, c.name, b.name
+      GROUP BY p.id, p.name, p.description, p.stock, p.minimum_stock, p.price, p.image_url, p.image_public_id, p.category_id, c.name, b.name
       ORDER BY p.name ASC`, [userId])
-    res.json(rows.map((product) => ({ ...product, stock: Number(product.stock), minimumStock: Number(product.minimumStock), price: String(product.price), images: cleanImageUrls(product.imageUrls) })))
+    res.json(rows.map((product) => {
+      const cleanImgs = cleanImageUrls(product.imageUrls)
+      const primaryUrl = product.image_url || cleanImgs[0] || null
+      const finalImages = primaryUrl && !cleanImgs.includes(primaryUrl) ? [primaryUrl, ...cleanImgs] : cleanImgs
+      return {
+        ...product,
+        image_url: primaryUrl,
+        image_public_id: product.image_public_id,
+        stock: Number(product.stock),
+        minimumStock: Number(product.minimumStock),
+        price: String(product.price),
+        images: finalImages,
+      }
+    }))
   } catch (error) { next(error) }
 })
 
@@ -195,10 +209,16 @@ inventoryRouter.post('/products', upload.array('images', 5), async (req: Authent
       minStock = input.minimumStock && input.minimumStock < finalStock ? input.minimumStock : Math.max(0, finalStock - 1)
     }
 
+    const files = (req.files as Express.Multer.File[] | undefined) ?? []
+    const uploadedImages = await processImageUploads(files)
+    const primary = uploadedImages[0]
+    const primaryUrl = primary ? primary.url : null
+    const primaryPublicId = primary ? primary.publicId : null
+
     await pool.query<ResultSetHeader>(
-      `INSERT INTO products (id, name, slug, sku, description, price, stock, minimum_stock, category_id, user_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, input.name, slug, `ITEM-${id.slice(0, 8).toUpperCase()}`, input.description ?? null, input.price, finalStock, minStock, input.categoryId ?? null, userId]
+      `INSERT INTO products (id, name, slug, sku, description, price, stock, minimum_stock, category_id, user_id, image_url, image_public_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, input.name, slug, `ITEM-${id.slice(0, 8).toUpperCase()}`, input.description ?? null, input.price, finalStock, minStock, input.categoryId ?? null, userId, primaryUrl, primaryPublicId]
     )
 
     if (finalStock > 0) {
@@ -208,13 +228,11 @@ inventoryRouter.post('/products', upload.array('images', 5), async (req: Authent
       )
     }
 
-    const files = (req.files as Express.Multer.File[] | undefined) ?? []
-    const images = await processImageUploads(files)
-    if (images.length > 0) {
-      await Promise.all(images.map((imageUrl) => pool.query('INSERT INTO product_images (id, image_url, product_id) VALUES (UUID(), ?, ?)', [imageUrl, id])))
+    if (uploadedImages.length > 0) {
+      await Promise.all(uploadedImages.map((img) => pool.query('INSERT INTO product_images (id, image_url, public_id, product_id) VALUES (UUID(), ?, ?, ?)', [img.url, img.publicId || null, id])))
     }
 
-    res.status(201).json({ message: 'Product added successfully!', id, images })
+    res.status(201).json({ message: 'Product added successfully!', id, image_url: primaryUrl, image_public_id: primaryPublicId, images: uploadedImages.map((i) => i.url) })
   } catch (error) { next(error) }
 })
 
@@ -291,17 +309,27 @@ inventoryRouter.post('/products/:id/images', upload.array('images', 5), async (r
     const files = req.files as Express.Multer.File[]
     if (!files?.length) throw new AppError('Choose at least one image', 400)
     await pool.query("DELETE FROM product_images WHERE product_id = ? AND image_url LIKE '/uploads/%'", [req.params.id])
-    const images = await processImageUploads(files)
-    if (images.length > 0) {
-      await Promise.all(images.map((imageUrl) => pool.query('INSERT INTO product_images (id, image_url, product_id) VALUES (UUID(), ?, ?)', [imageUrl, req.params.id])))
+    const uploadedImages = await processImageUploads(files)
+    if (uploadedImages.length > 0) {
+      const primary = uploadedImages[0]
+      await pool.query('UPDATE products SET image_url = ?, image_public_id = ? WHERE id = ?', [primary.url, primary.publicId || null, req.params.id])
+      await Promise.all(uploadedImages.map((img) => pool.query('INSERT INTO product_images (id, image_url, public_id, product_id) VALUES (UUID(), ?, ?, ?)', [img.url, img.publicId || null, req.params.id])))
     }
-    res.status(201).json({ message: 'Photos uploaded', images })
+    res.status(201).json({ message: 'Photos uploaded', images: uploadedImages.map((i) => i.url) })
   } catch (error) { next(error) }
 })
 
 inventoryRouter.delete('/products/:id', async (req: AuthenticatedRequest, res, next) => {
   try {
     const userId = req.user?.id
+    const [[prod]] = await pool.query<RowDataPacket[]>('SELECT image_public_id FROM products WHERE id = ? AND (user_id = ? OR user_id IS NULL)', [req.params.id, userId])
+    if (prod?.image_public_id) {
+      await deleteFromCloudinary(prod.image_public_id)
+    }
+    const [images] = await pool.query<RowDataPacket[]>('SELECT public_id FROM product_images WHERE product_id = ? AND public_id IS NOT NULL', [req.params.id])
+    if (images.length > 0) {
+      await Promise.all(images.map((img) => img.public_id && deleteFromCloudinary(img.public_id)))
+    }
     const [result] = await pool.query<ResultSetHeader>('DELETE FROM products WHERE id = ? AND (user_id = ? OR user_id IS NULL)', [req.params.id, userId])
     if (result.affectedRows === 0) throw new AppError('Product not found', 404)
     res.status(204).end()

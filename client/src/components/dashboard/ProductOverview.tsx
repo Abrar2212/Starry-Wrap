@@ -24,7 +24,7 @@ export function ProductOverview({ product, onImagesUpdated }: Props) {
 
   const isLow = product.stock <= product.minimumStock
   const productId = product.id
-  const mainImage = product.images[selectedImgIndex] || product.images[0] || null
+  const mainImage = (selectedImgIndex === 0 && product.image_url) ? product.image_url : (product.images[selectedImgIndex] || product.image_url || product.images[0] || null)
 
   async function uploadPhotos(event: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? [])
