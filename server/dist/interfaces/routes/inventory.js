@@ -96,19 +96,32 @@ inventoryRouter.use(requireAuth);
 inventoryRouter.get('/products', async (req, res, next) => {
     try {
         const userId = req.user?.id;
-        const [rows] = await pool.query(`
+        const [products] = await pool.query(`
       SELECT p.id, p.name, p.description, p.stock, p.minimum_stock AS minimumStock,
-             p.price, p.image_url, p.image_public_id, p.category_id AS categoryId, c.name AS categoryName, b.name AS brandName,
-             (SELECT GROUP_CONCAT(pi.image_url ORDER BY pi.created_at SEPARATOR '|') FROM product_images pi WHERE pi.product_id = p.id) AS imageUrls
+             p.price, p.image_url, p.image_public_id, p.category_id AS categoryId, c.name AS categoryName, b.name AS brandName
       FROM products p
       LEFT JOIN categories c ON c.id = p.category_id
       LEFT JOIN brands b ON b.id = p.brand_id
       WHERE p.is_active = TRUE AND (p.user_id = ? OR p.user_id IS NULL)
       ORDER BY p.name ASC`, [userId]);
-        res.json(rows.map((product) => {
-            const cleanImgs = cleanImageUrls(product.imageUrls);
-            const primaryUrl = isValidImageUrl(product.image_url) ? product.image_url : (cleanImgs[0] || null);
-            const finalImages = primaryUrl && !cleanImgs.includes(primaryUrl) ? [primaryUrl, ...cleanImgs] : cleanImgs;
+        if (products.length === 0) {
+            return res.json([]);
+        }
+        const productIds = products.map((p) => p.id);
+        const [imageRows] = await pool.query('SELECT id, product_id, image_url, public_id FROM product_images WHERE product_id IN (?) ORDER BY created_at ASC', [productIds]);
+        const imagesByProduct = {};
+        for (const row of imageRows) {
+            if (isValidImageUrl(row.image_url)) {
+                if (!imagesByProduct[row.product_id]) {
+                    imagesByProduct[row.product_id] = [];
+                }
+                imagesByProduct[row.product_id].push(row.image_url);
+            }
+        }
+        res.json(products.map((product) => {
+            const dbImages = imagesByProduct[product.id] || [];
+            const primaryUrl = isValidImageUrl(product.image_url) ? product.image_url : (dbImages[0] || null);
+            const allImages = primaryUrl && !dbImages.includes(primaryUrl) ? [primaryUrl, ...dbImages] : (dbImages.length > 0 ? dbImages : (primaryUrl ? [primaryUrl] : []));
             return {
                 ...product,
                 image_url: primaryUrl,
@@ -116,7 +129,7 @@ inventoryRouter.get('/products', async (req, res, next) => {
                 stock: Number(product.stock),
                 minimumStock: Number(product.minimumStock),
                 price: String(product.price),
-                images: finalImages,
+                images: allImages,
             };
         }));
     }
@@ -286,17 +299,18 @@ inventoryRouter.post('/upload', upload.single('image'), async (req, res, next) =
 inventoryRouter.post('/products/:id/images', upload.array('images', 10), async (req, res, next) => {
     try {
         const userId = req.user?.id;
-        const [[product]] = await pool.query('SELECT id FROM products WHERE id = ? AND (user_id = ? OR user_id IS NULL)', [req.params.id, userId]);
+        const [[product]] = await pool.query('SELECT id, image_url FROM products WHERE id = ? AND (user_id = ? OR user_id IS NULL)', [req.params.id, userId]);
         if (!product)
             throw new AppError('Product not found', 404);
         const files = req.files;
         if (!files?.length)
             throw new AppError('Choose at least one image', 400);
-        await pool.query("DELETE FROM product_images WHERE product_id = ? AND image_url LIKE '/uploads/%'", [req.params.id]);
         const uploadedImages = await processImageUploads(files);
         if (uploadedImages.length > 0) {
             const primary = uploadedImages[0];
-            await pool.query('UPDATE products SET image_url = ?, image_public_id = ? WHERE id = ?', [primary.url, primary.publicId || null, req.params.id]);
+            if (!product.image_url || !isValidImageUrl(product.image_url)) {
+                await pool.query('UPDATE products SET image_url = ?, image_public_id = ? WHERE id = ?', [primary.url, primary.publicId || null, req.params.id]);
+            }
             await Promise.all(uploadedImages.map((img) => pool.query('INSERT INTO product_images (id, image_url, public_id, product_id) VALUES (UUID(), ?, ?, ?)', [img.url, img.publicId || null, req.params.id])));
         }
         res.status(201).json({ message: 'Photos uploaded', images: uploadedImages.map((i) => i.url) });
@@ -311,13 +325,14 @@ inventoryRouter.delete('/products/:id/images', async (req, res, next) => {
         const imageUrl = req.body?.imageUrl;
         if (!imageUrl)
             throw new AppError('Image URL required', 400);
-        const [[imgRow]] = await pool.query('SELECT public_id FROM product_images WHERE product_id = ? AND image_url = ?', [req.params.id, imageUrl]);
+        const cleanUrl = String(imageUrl).trim();
+        const [[imgRow]] = await pool.query('SELECT public_id FROM product_images WHERE product_id = ? AND (image_url = ? OR image_url LIKE ?)', [req.params.id, cleanUrl, `%${cleanUrl}%`]);
         if (imgRow?.public_id) {
             await deleteFromCloudinary(imgRow.public_id);
         }
-        await pool.query('DELETE FROM product_images WHERE product_id = ? AND image_url = ?', [req.params.id, imageUrl]);
+        await pool.query('DELETE FROM product_images WHERE product_id = ? AND (image_url = ? OR image_url LIKE ?)', [req.params.id, cleanUrl, `%${cleanUrl}%`]);
         const [[prod]] = await pool.query('SELECT image_url FROM products WHERE id = ? AND (user_id = ? OR user_id IS NULL)', [req.params.id, userId]);
-        if (prod?.image_url === imageUrl) {
+        if (prod?.image_url === cleanUrl || !isValidImageUrl(prod?.image_url)) {
             const [[nextImg]] = await pool.query('SELECT image_url, public_id FROM product_images WHERE product_id = ? ORDER BY created_at ASC LIMIT 1', [req.params.id]);
             await pool.query('UPDATE products SET image_url = ?, image_public_id = ? WHERE id = ?', [nextImg?.image_url || null, nextImg?.public_id || null, req.params.id]);
         }

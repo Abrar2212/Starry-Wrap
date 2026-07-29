@@ -26,9 +26,15 @@ export async function uploadToCloudinary(fileInput, folder = 'starry-wrap') {
         if (!uploadStr || uploadStr.trim() === '') {
             throw new Error('Empty image payload provided for Cloudinary upload');
         }
+        const cloudName = (process.env.CLOUDINARY_CLOUD_NAME || env.cloudinaryCloudName || 'y6zvlxpp').trim();
+        const apiKey = (process.env.CLOUDINARY_API_KEY || env.cloudinaryApiKey || '284466653989959').trim();
+        const apiSecret = (process.env.CLOUDINARY_API_SECRET || env.cloudinaryApiSecret || 'OTesV-jbrFTUytA1LvKNHLvXtHA').trim();
         const result = await cloudinary.uploader.upload(uploadStr, {
             folder,
             resource_type: 'auto',
+            cloud_name: cloudName,
+            api_key: apiKey,
+            api_secret: apiSecret,
         });
         console.log('Cloudinary upload success:', result.secure_url, result.public_id);
         return { secure_url: result.secure_url, public_id: result.public_id };
