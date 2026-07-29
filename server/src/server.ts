@@ -6,6 +6,11 @@ import { initializeDatabase } from './infrastructure/database/schema.js'
 
 console.log("Backend version: SMTP Debug v2");
 async function main() {
+  const app = createApp()
+  const server = app.listen(env.port, '0.0.0.0', () => {
+    console.log(`Server listening on http://0.0.0.0:${env.port}`)
+  })
+
   try {
     await initializeDatabase()
     await pingDatabase()
@@ -13,11 +18,6 @@ async function main() {
   } catch (error) {
     console.error('Database connection error:', error)
   }
-
-  const app = createApp()
-  const server = app.listen(env.port, '0.0.0.0', () => {
-    console.log(`Server listening on http://0.0.0.0:${env.port}`)
-  })
 
   const shutdown = async () => {
     server.close(async () => {

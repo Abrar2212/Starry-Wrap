@@ -1,16 +1,5 @@
-import mysql from 'mysql2/promise';
-import { env } from '../../config/env.js';
 import { pool } from './mysql.js';
-/** Creates the local inventory schema without changing existing records. */
 export async function initializeDatabase() {
-    const conn = await mysql.createConnection({
-        host: env.dbHost,
-        port: env.dbPort,
-        user: env.dbUser,
-        password: env.dbPassword,
-    });
-    await conn.query(`CREATE DATABASE IF NOT EXISTS \`${env.dbName}\``);
-    await conn.end();
     await pool.query(`
     CREATE TABLE IF NOT EXISTS categories (
       id CHAR(36) PRIMARY KEY,
