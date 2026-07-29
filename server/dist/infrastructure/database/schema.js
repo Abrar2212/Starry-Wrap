@@ -113,6 +113,13 @@ export async function initializeDatabase() {
         await pool.query('ALTER TABLE stock_movements MODIFY COLUMN balance_after INT NULL DEFAULT NULL');
         await pool.query('UPDATE stock_movements SET balance_after = NULL WHERE balance_after = 0');
     }
+    try {
+        await pool.query(`UPDATE products SET image_url = NULL WHERE image_url IS NOT NULL AND image_url NOT LIKE 'http://%' AND image_url NOT LIKE 'https://%' AND image_url NOT LIKE 'data:image/%'`);
+        await pool.query(`DELETE FROM product_images WHERE image_url NOT LIKE 'http://%' AND image_url NOT LIKE 'https://%' AND image_url NOT LIKE 'data:image/%'`);
+    }
+    catch (err) {
+        console.error('Image cleanup migration notice:', err);
+    }
     await pool.query(`
     INSERT IGNORE INTO categories (id, name, slug, description) VALUES
       (UUID(), 'Keyrings', 'keyrings', 'Collectible and everyday keyrings'),

@@ -3,7 +3,12 @@ export const API_URL = (
 ).replace(/\/$/, '')
 
 export function apiUrl(path: string): string {
-  if (path.startsWith('http://') || path.startsWith('https://')) return path
-  const cleanPath = path.startsWith('/') ? path : `/${path}`
+  if (!path || typeof path !== 'string') return ''
+  const trimmed = path.trim()
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('data:image/')) return trimmed
+  if (!trimmed.startsWith('/') && !trimmed.startsWith('uploads/')) {
+    return ''
+  }
+  const cleanPath = trimmed.startsWith('/') ? trimmed : `/${trimmed}`
   return `${API_URL}${cleanPath}`
 }

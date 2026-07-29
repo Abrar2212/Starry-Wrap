@@ -68,19 +68,26 @@ const categorySchema = z.object({
   description: z.string().trim().max(2000).optional(),
 })
 
-function cleanImageUrls(imageUrlsStr: string | null): string[] {
-  if (!imageUrlsStr) return []
-  const rawUrls = imageUrlsStr.split('|')
-  return rawUrls.filter((url) => {
-    if (!url || url.trim() === '') return false
-    if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) {
-      return true
-    }
-    const cleanPath = url.startsWith('/') ? url.slice(1) : url
+function isValidImageUrl(url: string | null): boolean {
+  if (!url || typeof url !== 'string') return false
+  const trimmed = url.trim()
+  if (trimmed === '') return false
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('data:image/')) {
+    return true
+  }
+  if (trimmed.startsWith('/uploads/') || trimmed.startsWith('uploads/')) {
+    const cleanPath = trimmed.startsWith('/') ? trimmed.slice(1) : trimmed
     const fullPath = join(process.cwd(), cleanPath)
     const serverPath = join(process.cwd(), 'server', cleanPath)
     return existsSync(fullPath) || existsSync(serverPath)
-  })
+  }
+  return false
+}
+
+function cleanImageUrls(imageUrlsStr: string | null): string[] {
+  if (!imageUrlsStr) return []
+  const rawUrls = imageUrlsStr.split('|')
+  return rawUrls.filter(isValidImageUrl)
 }
 
 export const inventoryRouter = Router()
@@ -100,7 +107,7 @@ inventoryRouter.get('/products', async (req: AuthenticatedRequest, res, next) =>
       ORDER BY p.name ASC`, [userId])
     res.json(rows.map((product) => {
       const cleanImgs = cleanImageUrls(product.imageUrls)
-      const primaryUrl = product.image_url || cleanImgs[0] || null
+      const primaryUrl = isValidImageUrl(product.image_url) ? product.image_url : (cleanImgs[0] || null)
       const finalImages = primaryUrl && !cleanImgs.includes(primaryUrl) ? [primaryUrl, ...cleanImgs] : cleanImgs
       return {
         ...product,
