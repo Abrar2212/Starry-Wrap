@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { apiUrl } from '../../config'
 import { DashboardFooter } from './DashboardFooter'
 import { MetricsGrid } from './MetricsGrid'
 import { ProductOverview } from './ProductOverview'
@@ -44,7 +45,7 @@ export function DashboardLayout() {
 
     if (currentToken) {
       try {
-        const meRes = await fetch('/api/auth/me', {
+        const meRes = await fetch(apiUrl('/api/auth/me'), {
           headers: { Authorization: `Bearer ${currentToken}` },
         })
         if (meRes.ok) {
@@ -60,7 +61,7 @@ export function DashboardLayout() {
 
     // Try HTTP-only refresh token endpoint
     try {
-      const refreshRes = await fetch('/api/auth/refresh', {
+      const refreshRes = await fetch(apiUrl('/api/auth/refresh'), {
         method: 'POST',
         credentials: 'include',
       })
@@ -97,7 +98,7 @@ export function DashboardLayout() {
 
   const handleLogout = async () => {
     try {
-      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' })
+      await fetch(apiUrl('/api/auth/logout'), { method: 'POST', credentials: 'include' })
     } catch {
       // Ignore network logout errors
     }
@@ -116,8 +117,8 @@ export function DashboardLayout() {
     try {
       const headers = { Authorization: `Bearer ${token}` }
       const [productResponse, categoryResponse] = await Promise.all([
-        fetch('/api/inventory/products', { headers }),
-        fetch('/api/inventory/categories', { headers }),
+        fetch(apiUrl('/api/inventory/products'), { headers }),
+        fetch(apiUrl('/api/inventory/categories'), { headers }),
       ])
 
       if (productResponse.ok && categoryResponse.ok) {
@@ -132,8 +133,8 @@ export function DashboardLayout() {
         if (newToken) {
           const retryHeaders = { Authorization: `Bearer ${newToken}` }
           const [pRes, cRes] = await Promise.all([
-            fetch('/api/inventory/products', { headers: retryHeaders }),
-            fetch('/api/inventory/categories', { headers: retryHeaders }),
+            fetch(apiUrl('/api/inventory/products'), { headers: retryHeaders }),
+            fetch(apiUrl('/api/inventory/categories'), { headers: retryHeaders }),
           ])
           if (pRes.ok && cRes.ok) {
             const nextProducts = (await pRes.json()) as InventoryProduct[]

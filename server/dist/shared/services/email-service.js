@@ -1,22 +1,26 @@
 import nodemailer from 'nodemailer';
 function getTransporter() {
-    const host = process.env.SMTP_HOST || 'smtp.gmail.com';
+    const host = process.env.SMTP_HOST || "smtp.gmail.com";
     const port = Number(process.env.SMTP_PORT) || 465;
-    const user = process.env.SMTP_USER || '';
-    const pass = (process.env.SMTP_PASS || '').replace(/\s+/g, '');
+    const user = process.env.SMTP_USER || "";
+    const pass = (process.env.SMTP_PASS || "").replace(/\s+/g, "");
     if (!user || !pass)
         return null;
-    if (host.includes('gmail')) {
-        return nodemailer.createTransport({
-            service: 'gmail',
-            auth: { user, pass },
-        });
-    }
     return nodemailer.createTransport({
         host,
         port,
         secure: port === 465,
-        auth: { user, pass },
+        auth: {
+            user,
+            pass,
+        },
+        // Timeouts
+        connectionTimeout: 10000,
+        greetingTimeout: 10000,
+        socketTimeout: 10000,
+        tls: {
+            rejectUnauthorized: false,
+        },
     });
 }
 export function generateOTPCode() {
@@ -33,6 +37,7 @@ export async function sendVerificationEmail(toEmail, userName, code) {
     }
     try {
         const fromAddr = process.env.SMTP_FROM || `"Starry Wrap System" <${process.env.SMTP_USER}>`;
+        await transporter.verify();
         await transporter.sendMail({
             from: fromAddr,
             to: toEmail,
@@ -49,6 +54,7 @@ export async function sendVerificationEmail(toEmail, userName, code) {
         </div>
       `,
         });
+        console.log("After sendMail");
         console.log(`✅ Verification email sent successfully to ${toEmail} via Gmail SMTP!`);
         return true;
     }

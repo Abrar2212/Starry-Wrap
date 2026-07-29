@@ -11,7 +11,7 @@ export type AuthenticatedRequest = Request & {
   }
 }
 
-const JWT_SECRET = process.env.JWT_SECRET || 'starry-wrap-access-secret-key-2026'
+const JWT_SECRET = process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET || 'starry-wrap-access-secret-key-2026'
 
 export function requireAuth(req: AuthenticatedRequest, _res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization

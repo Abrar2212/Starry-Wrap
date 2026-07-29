@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { authFetch } from './api-client'
 import { CustomSelect } from './CustomSelect'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faBoxOpen, faArrowDown, faArrowUp, faClipboardList } from '@fortawesome/free-solid-svg-icons'
@@ -37,7 +38,7 @@ export function StockManagementForm({ products, selectedId, onComplete }: Props)
       return
     }
     setMessage('')
-    const response = await fetch(`/api/inventory/products/${productId}/stock`, {
+    const response = await authFetch(`/api/inventory/products/${productId}/stock`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ type, quantity, note }),

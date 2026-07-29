@@ -19,12 +19,13 @@ const verifySchema = z.object({
     email: z.string().trim().email('Invalid email address'),
     code: z.string().trim().length(6, 'Verification code must be 6 digits'),
 });
-const JWT_ACCESS_SECRET = process.env.JWT_SECRET || 'starry-wrap-access-secret-key-2026';
+const JWT_ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET || 'starry-wrap-access-secret-key-2026';
 const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'starry-wrap-refresh-secret-key-2026';
+const isProduction = process.env.NODE_ENV === 'production';
 const COOKIE_OPTIONS = {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
+    secure: isProduction,
+    sameSite: isProduction ? 'none' : 'lax',
     maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
 };
 async function generateAndStoreTokens(userId, name, email, role, isEmailVerified, res) {

@@ -36,13 +36,15 @@ const verifySchema = z.object({
   code: z.string().trim().length(6, 'Verification code must be 6 digits'),
 })
 
-const JWT_ACCESS_SECRET = process.env.JWT_SECRET || 'starry-wrap-access-secret-key-2026'
+const JWT_ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET || 'starry-wrap-access-secret-key-2026'
 const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'starry-wrap-refresh-secret-key-2026'
+
+const isProduction = process.env.NODE_ENV === 'production'
 
 const COOKIE_OPTIONS = {
   httpOnly: true,
-  secure: process.env.NODE_ENV === 'production',
-  sameSite: 'lax' as const,
+  secure: isProduction,
+  sameSite: isProduction ? ('none' as const) : ('lax' as const),
   maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
 }
 
@@ -89,9 +91,8 @@ authRouter.post('/signup', async (req, res, next) => {
         [id, input.name, emailLower, hashedPassword, 'ADMIN', otpCode]
       )
     }
-console.log("Before sendVerificationEmail");
+
     await sendVerificationEmail(emailLower, input.name, otpCode)
-console.log("After sendVerificationEmail");
     res.status(201).json({
       message: 'Account created! Please enter the 6-digit code sent to your email.',
       requiresVerification: true,

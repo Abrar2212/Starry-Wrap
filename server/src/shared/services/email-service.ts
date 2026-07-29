@@ -11,7 +11,7 @@ function getTransporter() {
   return nodemailer.createTransport({
     host,
     port,
-    secure: port === 587,
+    secure: port === 465,
     auth: {
       user,
       pass,
@@ -31,10 +31,8 @@ function getTransporter() {
 export function generateOTPCode(): string {
   return Math.floor(100000 + Math.random() * 900000).toString()
 }
-console.log("About to call sendVerificationEmail");
+
 export async function sendVerificationEmail(toEmail: string, userName: string, code: string): Promise<boolean> {
- console.log("sendVerificationEmail returned");
- 
   console.log(`\n==================================================`)
   console.log(`✉️  EMAIL VERIFICATION CODE FOR ${toEmail}: [ ${code} ]`)
   console.log(`==================================================\n`)
@@ -48,11 +46,7 @@ export async function sendVerificationEmail(toEmail: string, userName: string, c
 
   try {
     const fromAddr = process.env.SMTP_FROM || `"Starry Wrap System" <${process.env.SMTP_USER}>`
-    console.log("Verifying SMTP...");
     await transporter.verify();
-    console.log("SMTP verified!");
-    
-    console.log("Before sendMail");
     await transporter.sendMail({
       from: fromAddr,
       to: toEmail,

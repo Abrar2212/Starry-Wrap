@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import { AppError } from '../../shared/errors/AppError.js';
-const JWT_SECRET = process.env.JWT_SECRET || 'starry-wrap-access-secret-key-2026';
+const JWT_SECRET = process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET || 'starry-wrap-access-secret-key-2026';
 export function requireAuth(req, _res, next) {
     const authHeader = req.headers.authorization;
     if (!authHeader || !authHeader.startsWith('Bearer ')) {

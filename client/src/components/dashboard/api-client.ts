@@ -1,4 +1,7 @@
+import { apiUrl } from '../../config'
+
 export async function authFetch(url: string, options: RequestInit = {}): Promise<Response> {
+  const fullUrl = apiUrl(url)
   const token = localStorage.getItem('starry_wrap_access_token') || ''
   const headersObj: Record<string, string> = {}
 
@@ -21,12 +24,12 @@ export async function authFetch(url: string, options: RequestInit = {}): Promise
   }
 
   try {
-    const response = await fetch(url, { ...options, headers: headersObj, credentials: 'include' })
+    const response = await fetch(fullUrl, { ...options, headers: headersObj, credentials: 'include' })
 
     // Silent refresh on 401 Unauthorized
     if (response.status === 401 && !url.includes('/api/auth/')) {
       try {
-        const refreshRes = await fetch('/api/auth/refresh', {
+        const refreshRes = await fetch(apiUrl('/api/auth/refresh'), {
           method: 'POST',
           credentials: 'include',
         })
@@ -36,7 +39,7 @@ export async function authFetch(url: string, options: RequestInit = {}): Promise
             localStorage.setItem('starry_wrap_access_token', data.accessToken)
             localStorage.setItem('starry_wrap_user', JSON.stringify(data.user))
             headersObj['Authorization'] = `Bearer ${data.accessToken}`
-            return fetch(url, { ...options, headers: headersObj, credentials: 'include' })
+            return fetch(fullUrl, { ...options, headers: headersObj, credentials: 'include' })
           }
         }
       } catch {
