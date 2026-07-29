@@ -239,6 +239,15 @@ inventoryRouter.post('/products/:id/stock', async (req, res, next) => {
         connection.release();
     }
 });
+inventoryRouter.post('/upload', upload.single('image'), (req, res) => {
+    const file = req.file;
+    if (!file)
+        throw new AppError('Choose an image to upload', 400);
+    res.json({
+        imageUrl: file.path,
+        publicId: file.filename,
+    });
+});
 inventoryRouter.post('/products/:id/images', upload.array('images', 5), async (req, res, next) => {
     try {
         const userId = req.user?.id;

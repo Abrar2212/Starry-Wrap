@@ -261,6 +261,15 @@ inventoryRouter.post('/products/:id/stock', async (req: AuthenticatedRequest, re
   } catch (error) { await connection.rollback(); next(error) } finally { connection.release() }
 })
 
+inventoryRouter.post('/upload', upload.single('image'), (req: AuthenticatedRequest, res) => {
+  const file = req.file as (Express.Multer.File & { path: string; filename: string }) | undefined
+  if (!file) throw new AppError('Choose an image to upload', 400)
+  res.json({
+    imageUrl: file.path,
+    publicId: file.filename,
+  })
+})
+
 inventoryRouter.post('/products/:id/images', upload.array('images', 5), async (req: AuthenticatedRequest, res, next) => {
   try {
     const userId = req.user?.id
