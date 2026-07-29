@@ -1,64 +1,23 @@
 import { Router } from 'express';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { readFileSync, existsSync } from 'node:fs';
-import multer from 'multer';
+import { existsSync } from 'node:fs';
 import { z } from 'zod';
 import { pool } from '../../infrastructure/database/mysql.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { requireAuth } from '../middlewares/auth.js';
-import { uploadToCloudinary, deleteFromCloudinary } from '../../shared/services/cloudinary-service.js';
-const upload = multer({
-    storage: multer.memoryStorage(),
-    limits: { files: 10, fileSize: 50 * 1024 * 1024 },
-    fileFilter: (_req, file, callback) => {
-        if (!file.originalname || file.originalname.trim() === '') {
-            return callback(null, false);
-        }
-        callback(null, true);
-    },
-});
-function fileToDataUrl(file) {
-    try {
-        if (file.buffer) {
-            return `data:${file.mimetype || 'image/jpeg'};base64,${file.buffer.toString('base64')}`;
-        }
-        if (file.path && existsSync(file.path)) {
-            const buffer = readFileSync(file.path);
-            return `data:${file.mimetype || 'image/jpeg'};base64,${buffer.toString('base64')}`;
-        }
-    }
-    catch (err) {
-        console.error('fileToDataUrl error:', err);
-    }
-    return '';
-}
-async function processImageUploads(files) {
+import { deleteFromCloudinary } from '../../shared/services/cloudinary-service.js';
+import { upload } from '../../shared/services/upload.js';
+function processImageUploads(files) {
     if (!files || files.length === 0)
         return [];
-    const results = [];
-    for (const file of files) {
-        if (!file || file.size <= 0)
-            continue;
-        const dataUrl = fileToDataUrl(file);
-        try {
-            const inputToUpload = file.buffer ?? file.path ?? dataUrl;
-            if (inputToUpload) {
-                const cRes = await uploadToCloudinary(inputToUpload);
-                if (cRes && cRes.secure_url) {
-                    results.push({ url: cRes.secure_url, publicId: cRes.public_id });
-                    continue;
-                }
-            }
-        }
-        catch (err) {
-            console.error('Cloudinary upload error, using Data URI fallback:', err);
-        }
-        if (dataUrl) {
-            results.push({ url: dataUrl, publicId: '' });
-        }
-    }
-    return results;
+    return files
+        .filter((file) => file && (file.path || file.secure_url))
+        .map((file) => {
+        const url = file.path || file.secure_url || '';
+        const publicId = file.filename || file.public_id || '';
+        return { url, publicId };
+    });
 }
 const productSchema = z.object({
     name: z.string().trim().min(2, 'Item name must be at least 2 characters').max(255),
@@ -190,7 +149,7 @@ inventoryRouter.post('/products', upload.array('images', 5), async (req, res, ne
             minStock = input.minimumStock && input.minimumStock < finalStock ? input.minimumStock : Math.max(0, finalStock - 1);
         }
         const files = req.files ?? [];
-        const uploadedImages = await processImageUploads(files);
+        const uploadedImages = processImageUploads(files);
         const primary = uploadedImages[0];
         const primaryUrl = primary ? primary.url : null;
         const primaryPublicId = primary ? primary.publicId : null;
@@ -290,7 +249,7 @@ inventoryRouter.post('/products/:id/images', upload.array('images', 5), async (r
         if (!files?.length)
             throw new AppError('Choose at least one image', 400);
         await pool.query("DELETE FROM product_images WHERE product_id = ? AND image_url LIKE '/uploads/%'", [req.params.id]);
-        const uploadedImages = await processImageUploads(files);
+        const uploadedImages = processImageUploads(files);
         if (uploadedImages.length > 0) {
             const primary = uploadedImages[0];
             await pool.query('UPDATE products SET image_url = ?, image_public_id = ? WHERE id = ?', [primary.url, primary.publicId || null, req.params.id]);

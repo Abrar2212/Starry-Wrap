@@ -10,7 +10,8 @@ import { AppError } from '../../shared/errors/AppError.js'
 import { env } from '../../config/env.js'
 import { AuthenticatedRequest, requireAuth } from '../middlewares/auth.js'
 
-import { uploadToCloudinary, deleteFromCloudinary } from '../../shared/services/cloudinary-service.js'
+import { deleteFromCloudinary } from '../../shared/services/cloudinary-service.js'
+import { upload } from '../../shared/services/upload.js'
 
 type ProductRow = RowDataPacket & {
   id: string; name: string; description: string | null; stock: number
@@ -18,55 +19,15 @@ type ProductRow = RowDataPacket & {
   image_url: string | null; image_public_id: string | null; imageUrls: string | null
 }
 
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { files: 10, fileSize: 50 * 1024 * 1024 },
-  fileFilter: (_req, file, callback) => {
-    if (!file.originalname || file.originalname.trim() === '') {
-      return callback(null, false)
-    }
-    callback(null, true)
-  },
-})
-
-function fileToDataUrl(file: Express.Multer.File): string {
-  try {
-    if (file.buffer) {
-      return `data:${file.mimetype || 'image/jpeg'};base64,${file.buffer.toString('base64')}`
-    }
-    if (file.path && existsSync(file.path)) {
-      const buffer = readFileSync(file.path)
-      return `data:${file.mimetype || 'image/jpeg'};base64,${buffer.toString('base64')}`
-    }
-  } catch (err) {
-    console.error('fileToDataUrl error:', err)
-  }
-  return ''
-}
-
-async function processImageUploads(files: Express.Multer.File[]): Promise<{ url: string; publicId: string }[]> {
+function processImageUploads(files: Express.Multer.File[]): { url: string; publicId: string }[] {
   if (!files || files.length === 0) return []
-  const results: { url: string; publicId: string }[] = []
-  for (const file of files) {
-    if (!file || file.size <= 0) continue
-    const dataUrl = fileToDataUrl(file)
-    try {
-      const inputToUpload = file.buffer ?? file.path ?? dataUrl
-      if (inputToUpload) {
-        const cRes = await uploadToCloudinary(inputToUpload)
-        if (cRes && cRes.secure_url) {
-          results.push({ url: cRes.secure_url, publicId: cRes.public_id })
-          continue
-        }
-      }
-    } catch (err) {
-      console.error('Cloudinary upload error, using Data URI fallback:', err)
-    }
-    if (dataUrl) {
-      results.push({ url: dataUrl, publicId: '' })
-    }
-  }
-  return results
+  return files
+    .filter((file) => file && ((file as any).path || (file as any).secure_url))
+    .map((file) => {
+      const url = (file as any).path || (file as any).secure_url || ''
+      const publicId = (file as any).filename || (file as any).public_id || ''
+      return { url, publicId }
+    })
 }
 
 const productSchema = z.object({
@@ -209,7 +170,7 @@ inventoryRouter.post('/products', upload.array('images', 5), async (req: Authent
     }
 
     const files = (req.files as Express.Multer.File[] | undefined) ?? []
-    const uploadedImages = await processImageUploads(files)
+    const uploadedImages = processImageUploads(files)
     const primary = uploadedImages[0]
     const primaryUrl = primary ? primary.url : null
     const primaryPublicId = primary ? primary.publicId : null
@@ -308,7 +269,7 @@ inventoryRouter.post('/products/:id/images', upload.array('images', 5), async (r
     const files = req.files as Express.Multer.File[]
     if (!files?.length) throw new AppError('Choose at least one image', 400)
     await pool.query("DELETE FROM product_images WHERE product_id = ? AND image_url LIKE '/uploads/%'", [req.params.id])
-    const uploadedImages = await processImageUploads(files)
+    const uploadedImages = processImageUploads(files)
     if (uploadedImages.length > 0) {
       const primary = uploadedImages[0]
       await pool.query('UPDATE products SET image_url = ?, image_public_id = ? WHERE id = ?', [primary.url, primary.publicId || null, req.params.id])
