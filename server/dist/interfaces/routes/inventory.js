@@ -387,7 +387,7 @@ inventoryRouter.delete('/products/:id/images', async (req, res, next) => {
         const cleanUrl = String(imageUrl).trim();
         const [[imgRow]] = await pool.query('SELECT public_id FROM product_images WHERE product_id = ? AND (image_url = ? OR image_url LIKE ?)', [req.params.id, cleanUrl, `%${cleanUrl}%`]);
         if (imgRow?.public_id) {
-            await deleteFromCloudinary(imgRow.public_id);
+            void deleteFromCloudinary(imgRow.public_id).catch((err) => console.error('Background destroy error:', err));
         }
         await pool.query('DELETE FROM product_images WHERE product_id = ? AND (image_url = ? OR image_url LIKE ?)', [req.params.id, cleanUrl, `%${cleanUrl}%`]);
         const [[prod]] = await pool.query('SELECT image_url FROM products WHERE id = ? AND (user_id = ? OR user_id IS NULL)', [req.params.id, userId]);

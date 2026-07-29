@@ -427,7 +427,7 @@ inventoryRouter.delete('/products/:id/images', async (req: AuthenticatedRequest,
       [req.params.id, cleanUrl, `%${cleanUrl}%`]
     )
     if (imgRow?.public_id) {
-      await deleteFromCloudinary(imgRow.public_id)
+      void deleteFromCloudinary(imgRow.public_id).catch((err) => console.error('Background destroy error:', err))
     }
 
     await pool.query('DELETE FROM product_images WHERE product_id = ? AND (image_url = ? OR image_url LIKE ?)', [req.params.id, cleanUrl, `%${cleanUrl}%`])

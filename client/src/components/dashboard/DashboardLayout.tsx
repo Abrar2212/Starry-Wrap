@@ -186,6 +186,19 @@ export function DashboardLayout() {
 
   const selectedProduct = productDetails || products.find((product) => product.id === selectedId) || products[0] || null
 
+  const refreshSelectedProduct = useCallback((targetId?: string) => {
+    const idToFetch = targetId || selectedId
+    if (idToFetch) {
+      authFetch(`/api/inventory/products/${idToFetch}`)
+        .then((res: Response) => (res.ok ? res.json() : null))
+        .then((data: InventoryProduct | null) => {
+          if (data) setProductDetails(data)
+        })
+        .catch(() => {})
+    }
+    void loadInventory()
+  }, [selectedId, loadInventory])
+
   const metrics: Metric[] = useMemo(
     () => [
       { label: 'Items in stock', value: `${products.reduce((sum, product) => sum + product.stock, 0)} units` },
@@ -252,7 +265,7 @@ export function DashboardLayout() {
                 >
                   Create Account
                 </button>
-              </div>
+                </div>
             </div>
           ) : authenticating ? (
             /* Loading Spinner State */
@@ -272,14 +285,14 @@ export function DashboardLayout() {
               </div>
               <div className="dashboard-grid">
                 <div className="dashboard-grid__span-8">
-                  <ProductOverview product={selectedProduct} onImagesUpdated={() => void loadInventory()} />
+                  <ProductOverview product={selectedProduct} onImagesUpdated={() => refreshSelectedProduct()} />
                 </div>
                 <div className="dashboard-grid__span-4">
                   <PricingCard
                     product={selectedProduct}
                     products={products}
                     onSelectProduct={setSelectedId}
-                    onInventoryUpdated={() => void loadInventory()}
+                    onInventoryUpdated={() => refreshSelectedProduct()}
                   />
                 </div>
                 <div className="dashboard-grid__span-12">
@@ -288,7 +301,7 @@ export function DashboardLayout() {
                     categories={categories}
                     onProductAdded={(id) => {
                       setSelectedId(id)
-                      void loadInventory()
+                      refreshSelectedProduct(id)
                     }}
                     onSelectCategory={setSelectedCategory}
                   />
@@ -299,7 +312,7 @@ export function DashboardLayout() {
                 <div className="dashboard-grid__span-12">
                   <AddCategoryPanel
                     categories={categories}
-                    onCategoryAdded={() => void loadInventory()}
+                    onCategoryAdded={() => refreshSelectedProduct()}
                     onSelectCategory={setSelectedCategory}
                   />
                 </div>
@@ -310,7 +323,7 @@ export function DashboardLayout() {
                     onSelect={setSelectedId}
                     selectedCategory={selectedCategory}
                     onCategoryChange={setSelectedCategory}
-                    onInventoryUpdated={() => void loadInventory()}
+                    onInventoryUpdated={() => refreshSelectedProduct()}
                     onShowToast={showToast}
                   />
                 </div>
