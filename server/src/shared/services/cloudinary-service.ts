@@ -15,14 +15,20 @@ export type CloudinaryUploadResult = {
   public_id: string
 }
 
-export async function uploadToCloudinary(fileInput: string | Buffer, folder = 'starry-wrap'): Promise<CloudinaryUploadResult> {
+export async function uploadToCloudinary(
+  fileInput: string | Buffer | { buffer: Buffer; mimetype?: string },
+  folder = 'starry-wrap'
+): Promise<CloudinaryUploadResult> {
   initCloudinary()
   try {
     let uploadStr: string = ''
-    if (Buffer.isBuffer(fileInput)) {
-      uploadStr = `data:image/jpeg;base64,${fileInput.toString('base64')}`
+    if (typeof fileInput === 'object' && fileInput !== null && 'buffer' in fileInput && Buffer.isBuffer((fileInput as any).buffer)) {
+      const mime = (fileInput as any).mimetype || 'image/png'
+      uploadStr = `data:${mime};base64,${(fileInput as any).buffer.toString('base64')}`
+    } else if (Buffer.isBuffer(fileInput)) {
+      uploadStr = `data:image/png;base64,${fileInput.toString('base64')}`
     } else {
-      uploadStr = fileInput
+      uploadStr = String(fileInput)
     }
 
     if (!uploadStr || uploadStr.trim() === '') {

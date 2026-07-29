@@ -32,14 +32,18 @@ async function processImageUploads(files: Express.Multer.File[]): Promise<{ url:
       continue
     }
     if (file.buffer && file.buffer.length > 0) {
+      const mime = file.mimetype || 'image/png'
+      const dataUri = `data:${mime};base64,${file.buffer.toString('base64')}`
       try {
-        const cRes = await uploadToCloudinary(file.buffer)
+        const cRes = await uploadToCloudinary({ buffer: file.buffer, mimetype: mime })
         if (cRes && cRes.secure_url) {
           results.push({ url: cRes.secure_url, publicId: cRes.public_id })
+          continue
         }
       } catch (err) {
-        console.error('Cloudinary buffer upload error:', err)
+        console.error('Cloudinary buffer upload error, using Data URI fallback:', err)
       }
+      results.push({ url: dataUri, publicId: '' })
     }
   }
   return results

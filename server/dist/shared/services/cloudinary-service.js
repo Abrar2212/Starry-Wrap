@@ -12,11 +12,15 @@ export async function uploadToCloudinary(fileInput, folder = 'starry-wrap') {
     initCloudinary();
     try {
         let uploadStr = '';
-        if (Buffer.isBuffer(fileInput)) {
-            uploadStr = `data:image/jpeg;base64,${fileInput.toString('base64')}`;
+        if (typeof fileInput === 'object' && fileInput !== null && 'buffer' in fileInput && Buffer.isBuffer(fileInput.buffer)) {
+            const mime = fileInput.mimetype || 'image/png';
+            uploadStr = `data:${mime};base64,${fileInput.buffer.toString('base64')}`;
+        }
+        else if (Buffer.isBuffer(fileInput)) {
+            uploadStr = `data:image/png;base64,${fileInput.toString('base64')}`;
         }
         else {
-            uploadStr = fileInput;
+            uploadStr = String(fileInput);
         }
         if (!uploadStr || uploadStr.trim() === '') {
             throw new Error('Empty image payload provided for Cloudinary upload');
