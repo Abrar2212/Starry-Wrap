@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faEnvelope, faEye, faEyeSlash, faTimes } from '@fortawesome/free-solid-svg-icons'
 import type { AuthUser } from './types'
 
 type AuthModalProps = {
@@ -201,13 +203,13 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login
             height: '34px',
             display: 'grid',
             placeItems: 'center',
-            fontSize: '1rem',
+            fontSize: '1.2rem',
             cursor: 'pointer',
             color: '#7b5455',
           }}
           aria-label="Close modal"
         >
-          ✕
+          <FontAwesomeIcon icon={faTimes} />
         </button>
 
         <div style={{ textAlign: 'center', marginBottom: '18px', paddingRight: '20px', paddingLeft: '20px' }}>
@@ -311,7 +313,7 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login
                 disabled={resending}
                 style={{ background: 'transparent', border: 0, color: '#7b5455', fontSize: '0.82rem', cursor: 'pointer', fontWeight: 600 }}
               >
-                {resending ? 'Sending...' : '📨 Resend Code'}
+                {resending ? 'Sending...' : <><FontAwesomeIcon icon={faEnvelope} style={{ marginRight: '6px' }} /> Resend Code</>}
               </button>
               <button
                 type="button"
@@ -365,9 +367,17 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  style={{ background: 'transparent', border: 0, color: '#7b5455', fontSize: '0.8rem', cursor: 'pointer', padding: '2px 4px' }}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    fontSize: '0.8rem',
+                    color: '#7b5455',
+                    cursor: 'pointer',
+                    fontWeight: 600,
+                  }}
                 >
-                  {showPassword ? 'Hide 👁️' : 'Show 👁️'}
+                  <FontAwesomeIcon icon={showPassword ? faEyeSlash : faEye} style={{ marginRight: '4px' }} />
+                  {showPassword ? 'Hide' : 'Show'}
                 </button>
               </div>
               <input

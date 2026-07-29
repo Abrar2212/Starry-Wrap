@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { authFetch } from './api-client'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faTag, faWarning } from '@fortawesome/free-solid-svg-icons'
 import type { Category } from './types'
 
 type AddCategoryPanelProps = {
@@ -99,8 +101,9 @@ export function AddCategoryPanel({ categories, onCategoryAdded, onSelectCategory
           <span
             role="status"
             className={message.isError ? 'negative' : 'positive'}
-            style={{ fontWeight: 600, display: 'block', marginTop: '4px' }}
+            style={{ display: 'block', textAlign: 'center', marginTop: '10px', fontWeight: 600, fontSize: '0.85rem' }}
           >
+            {message.isError && <FontAwesomeIcon icon={faWarning} style={{ marginRight: '6px' }} />}
             {message.text}
           </span>
         )}
@@ -120,7 +123,7 @@ export function AddCategoryPanel({ categories, onCategoryAdded, onSelectCategory
               title={`View products in ${cat.name}`}
               style={{ cursor: 'pointer', border: '1px solid rgba(129, 117, 110, 0.25)' }}
             >
-              🏷️ {cat.name}
+              <FontAwesomeIcon icon={faTag} style={{ marginRight: '6px', opacity: 0.7 }} /> {cat.name}
             </button>
           ))}
           {categories.length === 0 && <small style={{ color: '#81756e' }}>No categories created yet.</small>}

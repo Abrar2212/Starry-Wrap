@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { authFetch } from './api-client'
 import { CustomSelect } from './CustomSelect'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faCircle, faTag } from '@fortawesome/free-solid-svg-icons'
 import type { Category, InventoryProduct } from './types'
 
 type EditProductModalProps = {
@@ -22,14 +24,14 @@ export function EditProductModal({ product, categories, isOpen, onClose, onProdu
   const [loading, setLoading] = useState(false)
 
   const statusOptions = [
-    { label: 'In Stock (Normal)', value: 'STOCK', icon: '🟢' },
-    { label: 'Restock (Low Stock Alert)', value: 'RESTOCK', icon: '🟠' },
-    { label: 'Stock Out (Zero Quantity)', value: 'STOCK_OUT', icon: '🔴' },
+    { label: 'In Stock (Normal)', value: 'STOCK', icon: <FontAwesomeIcon icon={faCircle} style={{ color: '#10b981' }} /> },
+    { label: 'Restock (Low Stock Alert)', value: 'RESTOCK', icon: <FontAwesomeIcon icon={faCircle} style={{ color: '#f59e0b' }} /> },
+    { label: 'Stock Out (Zero Quantity)', value: 'STOCK_OUT', icon: <FontAwesomeIcon icon={faCircle} style={{ color: '#ef4444' }} /> },
   ]
 
   const categoryOptions = [
     { label: 'Uncategorized', value: '' },
-    ...categories.map((cat) => ({ label: cat.name, value: cat.id, icon: '🏷️' })),
+    ...categories.map((cat) => ({ label: cat.name, value: cat.id, icon: <FontAwesomeIcon icon={faTag} /> })),
   ]
 
   useEffect(() => {

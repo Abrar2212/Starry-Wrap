@@ -10,6 +10,8 @@ import { AppHeader } from './AppHeader'
 import { AuthModal } from './AuthModal'
 import { ToastNotification } from './ToastNotification'
 import { topNavigation } from './dashboard-data'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faLock, faStar } from '@fortawesome/free-solid-svg-icons'
 import type { AuthUser, Category, InventoryProduct, Metric } from './types'
 
 export function DashboardLayout() {
@@ -200,7 +202,9 @@ export function DashboardLayout() {
                 boxShadow: '0 20px 40px rgba(38, 23, 12, 0.08)',
               }}
             >
-              <div style={{ fontSize: '2.4rem', marginBottom: '12px' }}>🔒</div>
+              <div style={{ fontSize: '2.4rem', marginBottom: '12px', color: '#7b5455' }}>
+                <FontAwesomeIcon icon={faLock} />
+              </div>
               <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.15em', color: '#7b5455', fontWeight: 700 }}>
                 Protected Inventory System
               </span>
@@ -232,7 +236,9 @@ export function DashboardLayout() {
           ) : authenticating ? (
             /* Loading Spinner State */
             <div style={{ textAlign: 'center', padding: '60px 20px', color: '#7b5455' }}>
-              <div style={{ fontSize: '2rem', marginBottom: '10px' }}>✦</div>
+              <div style={{ fontSize: '2rem', marginBottom: '10px' }}>
+                <FontAwesomeIcon icon={faStar} />
+              </div>
               <p style={{ fontWeight: 600 }}>Verifying authentication...</p>
             </div>
           ) : (
@@ -257,6 +263,7 @@ export function DashboardLayout() {
                 </div>
                 <div className="dashboard-grid__span-12">
                   <CategoryPanels
+                    products={products}
                     categories={categories}
                     onProductAdded={(id) => {
                       setSelectedId(id)

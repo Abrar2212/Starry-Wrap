@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { authFetch } from './api-client'
-import { CustomSelect } from './CustomSelect'
 import { EditProductModal } from './EditProductModal'
+import { CustomSelect } from './CustomSelect'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faPen, faTrash, faTag, faCircle } from '@fortawesome/free-solid-svg-icons'
 import type { Category, InventoryProduct } from './types'
 
 type Props = {
@@ -39,20 +41,6 @@ export function AllProductsTable({
     setCurrentPage(1)
     if (onCategoryChange) onCategoryChange(newCat)
   }
-
-  const filterCategoryOptions = useMemo(
-    () => [
-      { label: 'All categories', value: '' },
-      ...categories.map((cat) => ({ label: cat.name, value: cat.name, icon: '🏷️' })),
-    ],
-    [categories]
-  )
-
-  const statusOptions = [
-    { label: 'In Stock', value: 'STOCK', icon: '🟢' },
-    { label: 'Restock Needed', value: 'RESTOCK', icon: '🟠' },
-    { label: 'Stock Out', value: 'STOCK_OUT', icon: '🔴' },
-  ]
 
   const visibleProducts = useMemo(
     () =>
@@ -97,6 +85,26 @@ export function AllProductsTable({
     }
   }
 
+  const handleDeleteProduct = async (product: InventoryProduct) => {
+    if (!window.confirm(`Are you sure you want to delete "${product.name}"?`)) return
+    
+    setUpdatingId(product.id)
+    try {
+      const response = await authFetch(`/api/inventory/products/${product.id}`, { method: 'DELETE' })
+      if (response.ok || response.status === 204) {
+        if (onShowToast) onShowToast(`Product deleted successfully!`, 'success')
+        if (onInventoryUpdated) onInventoryUpdated()
+      } else {
+        const data = await response.json().catch(() => ({}))
+        if (onShowToast) onShowToast(data.message || 'Failed to delete product', 'error')
+      }
+    } catch {
+      if (onShowToast) onShowToast('Error deleting product', 'error')
+    } finally {
+      setUpdatingId(null)
+    }
+  }
+
   return (
     <section className="panel panel--table" id="inventory" aria-labelledby="products-title">
       <div className="panel__title-row">
@@ -113,10 +121,14 @@ export function AllProductsTable({
           placeholder="Filter by product name..."
         />
         <CustomSelect
-          options={filterCategoryOptions}
+          options={[
+            { label: 'All categories', value: '' },
+            ...categories.map((c) => ({ label: c.name, value: c.name, icon: <FontAwesomeIcon icon={faTag} /> }))
+          ]}
           value={category}
           onChange={handleCategoryChange}
           placeholder="All categories"
+          style={{ minWidth: '220px' }}
         />
       </div>
 
@@ -129,7 +141,7 @@ export function AllProductsTable({
               <th>Category</th>
               <th>Price</th>
               <th>In stock</th>
-              <th>Editable Status</th>
+              <th>Status</th>
               <th style={{ textAlign: 'right' }}>Actions</th>
             </tr>
           </thead>
@@ -166,24 +178,48 @@ export function AllProductsTable({
                   <td onClick={() => onSelect(product.id)} style={{ cursor: 'pointer' }}>
                     <strong>{product.stock}</strong>
                   </td>
-                  <td style={{ minWidth: '170px' }}>
+                  <td>
                     <CustomSelect
-                      options={statusOptions}
+                      options={[
+                        { label: 'In Stock', value: 'STOCK', icon: <FontAwesomeIcon icon={faCircle} style={{ color: '#10b981' }} /> },
+                        { label: 'Restock Needed', value: 'RESTOCK', icon: <FontAwesomeIcon icon={faCircle} style={{ color: '#f59e0b' }} /> },
+                        { label: 'Stock Out', value: 'STOCK_OUT', icon: <FontAwesomeIcon icon={faCircle} style={{ color: '#ef4444' }} /> },
+                      ]}
                       value={currentStatus}
-                      disabled={updatingId === product.id}
                       onChange={(val) => handleQuickStatusChange(product, val as 'STOCK' | 'STOCK_OUT' | 'RESTOCK')}
+                      disabled={updatingId === product.id}
                       style={{ minWidth: '160px' }}
                     />
                   </td>
                   <td style={{ textAlign: 'right' }}>
-                    <button
-                      type="button"
-                      className="button-secondary"
-                      onClick={() => setEditingProduct(product)}
-                      style={{ padding: '6px 12px', fontSize: '0.8rem', borderRadius: '8px' }}
-                    >
-                      ✏️ Edit
-                    </button>
+                    <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
+                      <button
+                        type="button"
+                        className="button-secondary"
+                        onClick={() => setEditingProduct(product)}
+                        style={{ padding: '6px 12px', fontSize: '0.8rem', borderRadius: '8px' }}
+                      >
+                        <FontAwesomeIcon icon={faPen} style={{ marginRight: '6px' }} /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        disabled={updatingId === product.id}
+                        onClick={() => handleDeleteProduct(product)}
+                        style={{ 
+                          padding: '6px 12px', 
+                          fontSize: '0.8rem', 
+                          borderRadius: '8px', 
+                          color: '#fff', 
+                          background: '#dc2626',
+                          border: 'none',
+                          cursor: updatingId === product.id ? 'not-allowed' : 'pointer',
+                          fontWeight: 600,
+                          opacity: updatingId === product.id ? 0.6 : 1
+                        }}
+                      >
+                        <FontAwesomeIcon icon={faTrash} style={{ marginRight: '6px' }} /> Delete
+                      </button>
+                    </div>
                   </td>
                 </tr>
               )

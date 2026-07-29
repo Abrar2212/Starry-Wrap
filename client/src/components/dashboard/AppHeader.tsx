@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faUser } from '@fortawesome/free-solid-svg-icons'
 import type { AuthUser, NavigationItem } from './types'
 
 type AppHeaderProps = {
@@ -53,7 +55,7 @@ export function AppHeader({ navigation, user, onOpenAuth, onLogout }: AppHeaderP
           {user ? (
             <div className="user-profile-badge">
               <span className="tag tag--user" title={user.email}>
-                👤 {user.name}
+                <FontAwesomeIcon icon={faUser} style={{ marginRight: '6px' }} /> {user.name}
               </span>
               <button
                 type="button"

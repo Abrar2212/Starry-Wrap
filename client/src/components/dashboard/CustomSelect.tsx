@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faChevronDown, faCheck } from '@fortawesome/free-solid-svg-icons'
 
 export type Option = {
   label: string
   value: string
-  icon?: string
+  icon?: ReactNode
 }
 
 type Props = {
@@ -58,14 +61,16 @@ export function CustomSelect({
         <span className="custom-select-label">
           {selectedOption ? (
             <>
-              {selectedOption.icon && <span style={{ marginRight: '6px' }}>{selectedOption.icon}</span>}
+              {selectedOption.icon && <span style={{ marginRight: '8px' }}>{selectedOption.icon}</span>}
               {selectedOption.label}
             </>
           ) : (
             <span style={{ opacity: 0.6 }}>{placeholder}</span>
           )}
         </span>
-        <span className="custom-select-chevron">▾</span>
+        <span className="custom-select-chevron">
+          <FontAwesomeIcon icon={faChevronDown} />
+        </span>
       </button>
 
       {isOpen && (
@@ -82,9 +87,13 @@ export function CustomSelect({
                     setIsOpen(false)
                   }}
                 >
-                  {option.icon && <span style={{ marginRight: '8px' }}>{option.icon}</span>}
+                  {option.icon && <span style={{ marginRight: '8px', opacity: 0.8 }}>{option.icon}</span>}
                   <span>{option.label}</span>
-                  {isSelected && <span style={{ marginLeft: 'auto', fontWeight: 700 }}>✓</span>}
+                  {isSelected && (
+                    <span style={{ marginLeft: 'auto', fontWeight: 700 }}>
+                      <FontAwesomeIcon icon={faCheck} />
+                    </span>
+                  )}
                 </li>
               )
             })}

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { authFetch } from './api-client'
 import { CustomSelect } from './CustomSelect'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faTrash } from '@fortawesome/free-solid-svg-icons'
 import type { InventoryProduct } from './types'
 
 type PricingCardProps = {
@@ -178,7 +180,7 @@ export function PricingCard({ product, products, onSelectProduct, onInventoryUpd
             padding: '4px 0',
           }}
         >
-          🗑️ Delete Product
+          <FontAwesomeIcon icon={faTrash} style={{ marginRight: '6px' }} /> Delete Product
         </button>
         <span style={{ fontSize: '0.75rem', color: '#81756e' }}>ID: {product.id.slice(0, 8)}</span>
       </div>

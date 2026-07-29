@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CustomSelect } from './CustomSelect'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faBoxOpen, faArrowDown, faArrowUp, faClipboardList } from '@fortawesome/free-solid-svg-icons'
 import type { InventoryProduct } from './types'
 
 type Props = { products: InventoryProduct[]; selectedId: string; onComplete: () => void }
@@ -18,14 +20,14 @@ export function StockManagementForm({ products, selectedId, onComplete }: Props)
     ...products.map((p) => ({
       label: `${p.name} (${p.stock} in stock)`,
       value: p.id,
-      icon: '📦',
+      icon: <FontAwesomeIcon icon={faBoxOpen} />,
     })),
   ]
 
   const typeOptions = [
-    { label: 'Stock received (+)', value: 'IN', icon: '📥' },
-    { label: 'Stock sold / removed (-)', value: 'OUT', icon: '📤' },
-    { label: 'Inventory audit count (+)', value: 'ADJUSTMENT', icon: '📋' },
+    { label: 'Stock received (+)', value: 'IN', icon: <FontAwesomeIcon icon={faArrowDown} style={{ color: '#10b981' }} /> },
+    { label: 'Stock sold / removed (-)', value: 'OUT', icon: <FontAwesomeIcon icon={faArrowUp} style={{ color: '#ef4444' }} /> },
+    { label: 'Inventory audit count (+)', value: 'ADJUSTMENT', icon: <FontAwesomeIcon icon={faClipboardList} style={{ color: '#3b82f6' }} /> },
   ]
 
   async function submit(event: React.FormEvent) {
