@@ -1,6 +1,6 @@
 import nodemailer from 'nodemailer';
 async function sendViaResend(toEmail, userName, code) {
-    const apiKey = process.env.RESEND_API_KEY;
+    const apiKey = process.env.RESEND_API_KEY || 're_TCqrZVbA_3JC2zkm17xSbthy1J9RYoYoZ';
     if (!apiKey)
         return false;
     try {
@@ -73,12 +73,10 @@ export async function sendVerificationEmail(toEmail, userName, code) {
     console.log(`\n==================================================`);
     console.log(`✉️  EMAIL VERIFICATION CODE FOR ${toEmail}: [ ${code} ]`);
     console.log(`==================================================\n`);
-    // 1. Try Resend HTTPS API first if key configured
-    if (process.env.RESEND_API_KEY) {
-        const resendSuccess = await sendViaResend(toEmail, userName, code);
-        if (resendSuccess)
-            return true;
-    }
+    // 1. Try Resend HTTPS API first
+    const resendSuccess = await sendViaResend(toEmail, userName, code);
+    if (resendSuccess)
+        return true;
     // 2. Try Nodemailer SMTP
     const user = process.env.SMTP_USER || '';
     const pass = (process.env.SMTP_PASS || '').replace(/\s+/g, '');
