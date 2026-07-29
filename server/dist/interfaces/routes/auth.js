@@ -57,7 +57,7 @@ authRouter.post('/signup', async (req, res, next) => {
         else {
             await pool.query('INSERT INTO users (id, name, email, password, role, is_email_verified, verification_code, verification_expires_at) VALUES (?, ?, ?, ?, ?, FALSE, ?, DATE_ADD(NOW(), INTERVAL 15 MINUTE))', [id, input.name, emailLower, hashedPassword, 'ADMIN', otpCode]);
         }
-        await sendVerificationEmail(emailLower, input.name, otpCode);
+        void sendVerificationEmail(emailLower, input.name, otpCode);
         res.status(201).json({
             message: 'Account created! Please enter the 6-digit code sent to your email.',
             requiresVerification: true,
@@ -105,7 +105,7 @@ authRouter.post('/resend-code', async (req, res, next) => {
         }
         const otpCode = generateOTPCode();
         await pool.query('UPDATE users SET verification_code = ?, verification_expires_at = DATE_ADD(NOW(), INTERVAL 15 MINUTE) WHERE id = ?', [otpCode, userRow.id]);
-        await sendVerificationEmail(emailLower, userRow.name, otpCode);
+        void sendVerificationEmail(emailLower, userRow.name, otpCode);
         res.json({ message: 'A new 6-digit verification code has been sent to your email.' });
     }
     catch (error) {
@@ -128,7 +128,7 @@ authRouter.post('/login', async (req, res, next) => {
         if (!userRow.is_email_verified) {
             const otpCode = generateOTPCode();
             await pool.query('UPDATE users SET verification_code = ?, verification_expires_at = DATE_ADD(NOW(), INTERVAL 15 MINUTE) WHERE id = ?', [otpCode, userRow.id]);
-            await sendVerificationEmail(emailLower, userRow.name, otpCode);
+            void sendVerificationEmail(emailLower, userRow.name, otpCode);
             return res.status(403).json({
                 message: 'Your email address is not verified yet. A 6-digit code has been sent to your email.',
                 requiresVerification: true,

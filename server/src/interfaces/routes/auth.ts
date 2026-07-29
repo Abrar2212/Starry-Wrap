@@ -92,7 +92,7 @@ authRouter.post('/signup', async (req, res, next) => {
       )
     }
 
-    await sendVerificationEmail(emailLower, input.name, otpCode)
+    void sendVerificationEmail(emailLower, input.name, otpCode)
     res.status(201).json({
       message: 'Account created! Please enter the 6-digit code sent to your email.',
       requiresVerification: true,
@@ -158,7 +158,7 @@ authRouter.post('/resend-code', async (req, res, next) => {
       [otpCode, userRow.id]
     )
 
-    await sendVerificationEmail(emailLower, userRow.name, otpCode)
+    void sendVerificationEmail(emailLower, userRow.name, otpCode)
 
     res.json({ message: 'A new 6-digit verification code has been sent to your email.' })
   } catch (error) {
@@ -189,7 +189,7 @@ authRouter.post('/login', async (req, res, next) => {
         'UPDATE users SET verification_code = ?, verification_expires_at = DATE_ADD(NOW(), INTERVAL 15 MINUTE) WHERE id = ?',
         [otpCode, userRow.id]
       )
-      await sendVerificationEmail(emailLower, userRow.name, otpCode)
+      void sendVerificationEmail(emailLower, userRow.name, otpCode)
 
       return res.status(403).json({
         message: 'Your email address is not verified yet. A 6-digit code has been sent to your email.',

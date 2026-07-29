@@ -17,9 +17,9 @@ function createTransporter(port: number) {
       user,
       pass,
     },
-    connectionTimeout: 7000,
-    greetingTimeout: 7000,
-    socketTimeout: 7000,
+    connectionTimeout: 3500,
+    greetingTimeout: 3500,
+    socketTimeout: 3500,
     tls: {
       rejectUnauthorized: false,
     },
