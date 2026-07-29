@@ -131,12 +131,11 @@ inventoryRouter.get('/products', async (req: AuthenticatedRequest, res, next) =>
     const [rows] = await pool.query<ProductRow[]>(`
       SELECT p.id, p.name, p.description, p.stock, p.minimum_stock AS minimumStock,
              p.price, p.image_url, p.image_public_id, p.category_id AS categoryId, c.name AS categoryName, b.name AS brandName,
-             GROUP_CONCAT(pi.image_url ORDER BY pi.created_at SEPARATOR '|') AS imageUrls
-      FROM products p LEFT JOIN categories c ON c.id = p.category_id
+             (SELECT GROUP_CONCAT(pi.image_url ORDER BY pi.created_at SEPARATOR '|') FROM product_images pi WHERE pi.product_id = p.id) AS imageUrls
+      FROM products p
+      LEFT JOIN categories c ON c.id = p.category_id
       LEFT JOIN brands b ON b.id = p.brand_id
-      LEFT JOIN product_images pi ON pi.product_id = p.id
-      WHERE p.is_active = TRUE AND p.user_id = ?
-      GROUP BY p.id, p.name, p.description, p.stock, p.minimum_stock, p.price, p.image_url, p.image_public_id, p.category_id, c.name, b.name
+      WHERE p.is_active = TRUE AND (p.user_id = ? OR p.user_id IS NULL)
       ORDER BY p.name ASC`, [userId])
     res.json(rows.map((product) => {
       const cleanImgs = cleanImageUrls(product.imageUrls)
