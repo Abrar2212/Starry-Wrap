@@ -8,6 +8,7 @@ import { pool } from '../../infrastructure/database/mysql.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { env } from '../../config/env.js';
 import { requireAuth } from '../middlewares/auth.js';
+import { uploadToCloudinary } from '../../shared/services/cloudinary-service.js';
 const uploadDirectory = join(process.cwd(), env.uploadDir, 'products');
 mkdirSync(uploadDirectory, { recursive: true });
 const upload = multer({
@@ -37,6 +38,29 @@ function fileToDataUrl(file) {
         // Fallback
     }
     return `/uploads/products/${file.filename}`;
+}
+async function processImageUploads(files) {
+    if (!files || files.length === 0)
+        return [];
+    const imageUrls = [];
+    for (const file of files) {
+        if (!file || file.size <= 0)
+            continue;
+        try {
+            if (file.path && existsSync(file.path)) {
+                const cUrl = await uploadToCloudinary(file.path);
+                if (cUrl) {
+                    imageUrls.push(cUrl);
+                    continue;
+                }
+            }
+        }
+        catch (err) {
+            console.error('Cloudinary upload error, using fallback:', err);
+        }
+        imageUrls.push(fileToDataUrl(file));
+    }
+    return imageUrls;
 }
 const productSchema = z.object({
     name: z.string().trim().min(2, 'Item name must be at least 2 characters').max(255),
@@ -145,8 +169,7 @@ inventoryRouter.post('/products', upload.array('images', 5), async (req, res, ne
             await pool.query('INSERT INTO stock_movements (id, product_id, movement_type, quantity, balance_after, note) VALUES (UUID(), ?, ?, ?, ?, ?)', [id, 'IN', finalStock, finalStock, 'Initial stock entry']);
         }
         const files = req.files ?? [];
-        const validFiles = files.filter((file) => file && (file.filename || file.buffer) && file.size > 0);
-        const images = validFiles.map(fileToDataUrl);
+        const images = await processImageUploads(files);
         if (images.length > 0) {
             await Promise.all(images.map((imageUrl) => pool.query('INSERT INTO product_images (id, image_url, product_id) VALUES (UUID(), ?, ?)', [imageUrl, id])));
         }
@@ -237,7 +260,7 @@ inventoryRouter.post('/products/:id/images', upload.array('images', 5), async (r
         const files = req.files;
         if (!files?.length)
             throw new AppError('Choose at least one image', 400);
-        const images = files.map(fileToDataUrl);
+        const images = await processImageUploads(files);
         await Promise.all(images.map((imageUrl) => pool.query('INSERT INTO product_images (id, image_url, product_id) VALUES (UUID(), ?, ?)', [imageUrl, req.params.id])));
         res.status(201).json({ message: 'Photos uploaded', images });
     }

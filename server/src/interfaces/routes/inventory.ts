@@ -10,6 +10,8 @@ import { AppError } from '../../shared/errors/AppError.js'
 import { env } from '../../config/env.js'
 import { AuthenticatedRequest, requireAuth } from '../middlewares/auth.js'
 
+import { uploadToCloudinary } from '../../shared/services/cloudinary-service.js'
+
 type ProductRow = RowDataPacket & {
   id: string; name: string; description: string | null; stock: number
   minimumStock: number; price: string; categoryName: string | null; categoryId: string | null; brandName: string | null; imageUrls: string | null
@@ -44,6 +46,27 @@ function fileToDataUrl(file: Express.Multer.File): string {
     // Fallback
   }
   return `/uploads/products/${file.filename}`
+}
+
+async function processImageUploads(files: Express.Multer.File[]): Promise<string[]> {
+  if (!files || files.length === 0) return []
+  const imageUrls: string[] = []
+  for (const file of files) {
+    if (!file || file.size <= 0) continue
+    try {
+      if (file.path && existsSync(file.path)) {
+        const cUrl = await uploadToCloudinary(file.path)
+        if (cUrl) {
+          imageUrls.push(cUrl)
+          continue
+        }
+      }
+    } catch (err) {
+      console.error('Cloudinary upload error, using fallback:', err)
+    }
+    imageUrls.push(fileToDataUrl(file))
+  }
+  return imageUrls
 }
 
 const productSchema = z.object({
@@ -172,8 +195,7 @@ inventoryRouter.post('/products', upload.array('images', 5), async (req: Authent
     }
 
     const files = (req.files as Express.Multer.File[] | undefined) ?? []
-    const validFiles = files.filter((file) => file && (file.filename || file.buffer) && file.size > 0)
-    const images = validFiles.map(fileToDataUrl)
+    const images = await processImageUploads(files)
     if (images.length > 0) {
       await Promise.all(images.map((imageUrl) => pool.query('INSERT INTO product_images (id, image_url, product_id) VALUES (UUID(), ?, ?)', [imageUrl, id])))
     }
@@ -254,7 +276,7 @@ inventoryRouter.post('/products/:id/images', upload.array('images', 5), async (r
     if (!product) throw new AppError('Product not found', 404)
     const files = req.files as Express.Multer.File[]
     if (!files?.length) throw new AppError('Choose at least one image', 400)
-    const images = files.map(fileToDataUrl)
+    const images = await processImageUploads(files)
     await Promise.all(images.map((imageUrl) => pool.query('INSERT INTO product_images (id, image_url, product_id) VALUES (UUID(), ?, ?)', [imageUrl, req.params.id])))
     res.status(201).json({ message: 'Photos uploaded', images })
   } catch (error) { next(error) }
