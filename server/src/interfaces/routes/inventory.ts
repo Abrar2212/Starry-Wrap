@@ -17,13 +17,8 @@ type ProductRow = RowDataPacket & {
   minimumStock: number; price: string; categoryName: string | null; categoryId: string | null; brandName: string | null; imageUrls: string | null
 }
 
-const uploadDirectory = join(process.cwd(), env.uploadDir, 'products')
-mkdirSync(uploadDirectory, { recursive: true })
 const upload = multer({
-  storage: multer.diskStorage({
-    destination: uploadDirectory,
-    filename: (_req, file, callback) => callback(null, `${randomUUID()}${extname(file.originalname || '.jpg').toLowerCase()}`)
-  }),
+  storage: multer.memoryStorage(),
   limits: { files: 10, fileSize: 50 * 1024 * 1024 },
   fileFilter: (_req, file, callback) => {
     if (!file.originalname || file.originalname.trim() === '') {
@@ -43,9 +38,9 @@ function fileToDataUrl(file: Express.Multer.File): string {
       return `data:${file.mimetype || 'image/jpeg'};base64,${buffer.toString('base64')}`
     }
   } catch (err) {
-    // Fallback
+    console.error('fileToDataUrl error:', err)
   }
-  return `/uploads/products/${file.filename}`
+  return ''
 }
 
 async function processImageUploads(files: Express.Multer.File[]): Promise<string[]> {
@@ -53,18 +48,22 @@ async function processImageUploads(files: Express.Multer.File[]): Promise<string
   const imageUrls: string[] = []
   for (const file of files) {
     if (!file || file.size <= 0) continue
+    const dataUrl = fileToDataUrl(file)
     try {
-      if (file.path && existsSync(file.path)) {
-        const cUrl = await uploadToCloudinary(file.path)
+      const inputToUpload = file.buffer ?? file.path ?? dataUrl
+      if (inputToUpload) {
+        const cUrl = await uploadToCloudinary(inputToUpload)
         if (cUrl) {
           imageUrls.push(cUrl)
           continue
         }
       }
     } catch (err) {
-      console.error('Cloudinary upload error, using fallback:', err)
+      console.error('Cloudinary upload error, using Data URI fallback:', err)
     }
-    imageUrls.push(fileToDataUrl(file))
+    if (dataUrl) {
+      imageUrls.push(dataUrl)
+    }
   }
   return imageUrls
 }

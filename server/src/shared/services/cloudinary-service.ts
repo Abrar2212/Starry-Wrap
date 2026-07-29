@@ -8,13 +8,25 @@ cloudinary.config({
   secure: true,
 })
 
-export async function uploadToCloudinary(filePath: string, folder = 'starry-wrap'): Promise<string> {
+export async function uploadToCloudinary(fileInput: string | Buffer, folder = 'starry-wrap'): Promise<string> {
   try {
-    const result = await cloudinary.uploader.upload(filePath, {
-      folder,
-      resource_type: 'auto',
+    if (typeof fileInput === 'string') {
+      const result = await cloudinary.uploader.upload(fileInput, {
+        folder,
+        resource_type: 'auto',
+      })
+      return result.secure_url
+    }
+    return new Promise<string>((resolve, reject) => {
+      const stream = cloudinary.uploader.upload_stream(
+        { folder, resource_type: 'auto' },
+        (error, result) => {
+          if (error || !result) return reject(error || new Error('Cloudinary upload stream failed'))
+          resolve(result.secure_url)
+        }
+      )
+      stream.end(fileInput)
     })
-    return result.secure_url
   } catch (error) {
     console.error('Cloudinary upload error:', error)
     throw error
