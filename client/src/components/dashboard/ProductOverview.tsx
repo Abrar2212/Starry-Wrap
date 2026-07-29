@@ -44,7 +44,14 @@ export function ProductOverview({ product, onImagesUpdated }: Props) {
       <div className="panel__media">
         <div className="product-image">
           {mainImage ? (
-            <img className="product-image__photo" src={apiUrl(mainImage)} alt={product.name} />
+            <img
+              className="product-image__photo"
+              src={apiUrl(mainImage)}
+              alt={product.name}
+              onError={(e) => {
+                e.currentTarget.style.display = 'none'
+              }}
+            />
           ) : (
             <div style={{ display: 'grid', placeItems: 'center', height: '100%', color: '#7b5455', fontSize: '2rem' }}>
               ✦
@@ -94,6 +101,9 @@ export function ProductOverview({ product, onImagesUpdated }: Props) {
                 src={apiUrl(image)}
                 alt={`${product.name} thumbnail ${idx + 1}`}
                 onClick={() => setSelectedImgIndex(idx)}
+                onError={(e) => {
+                  e.currentTarget.style.opacity = '0.3'
+                }}
                 style={{
                   cursor: 'pointer',
                   border: idx === selectedImgIndex ? '2px solid #7b5455' : '2px solid transparent',

@@ -38,7 +38,17 @@ export function createApp() {
     app.use(express.json({ limit: '50mb' }));
     app.use(express.urlencoded({ extended: true, limit: '50mb' }));
     app.use(morgan('dev'));
-    app.use('/uploads', express.static(path.join(process.cwd(), env.uploadDir)));
+    const uploadDirectories = [
+        path.resolve(process.cwd(), env.uploadDir),
+        path.resolve(process.cwd(), 'uploads'),
+        path.resolve(process.cwd(), 'server/uploads'),
+        path.resolve(process.cwd(), '../uploads'),
+    ];
+    uploadDirectories.forEach((dir) => {
+        if (fs.existsSync(dir)) {
+            app.use('/uploads', express.static(dir));
+        }
+    });
     app.use('/health', healthRouter);
     app.use('/api', apiRouter);
     const clientDistPath = path.join(process.cwd(), '../client/dist');
