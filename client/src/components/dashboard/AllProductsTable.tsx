@@ -156,7 +156,14 @@ export function AllProductsTable({
                   <td onClick={() => onSelect(product.id)} style={{ cursor: 'pointer' }}>
                     {product.images[0] ? (
                       <div className="product-photo-cell">
-                        <img className="product-thumb" src={apiUrl(product.images[0])} alt={`${product.name} thumbnail`} />
+                        <img
+                          className="product-thumb"
+                          src={apiUrl(product.images[0])}
+                          alt={`${product.name} thumbnail`}
+                          onError={(e) => {
+                            e.currentTarget.style.display = 'none'
+                          }}
+                        />
                         <small>
                           {product.images.length} photo{product.images.length === 1 ? '' : 's'}
                         </small>

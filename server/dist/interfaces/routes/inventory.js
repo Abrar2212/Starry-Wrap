@@ -90,6 +90,22 @@ const categorySchema = z.object({
     slug: z.string().trim().max(150).optional(),
     description: z.string().trim().max(2000).optional(),
 });
+function cleanImageUrls(imageUrlsStr) {
+    if (!imageUrlsStr)
+        return [];
+    const rawUrls = imageUrlsStr.split('|');
+    return rawUrls.filter((url) => {
+        if (!url || url.trim() === '')
+            return false;
+        if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) {
+            return true;
+        }
+        const cleanPath = url.startsWith('/') ? url.slice(1) : url;
+        const fullPath = join(process.cwd(), cleanPath);
+        const serverPath = join(process.cwd(), 'server', cleanPath);
+        return existsSync(fullPath) || existsSync(serverPath);
+    });
+}
 export const inventoryRouter = Router();
 inventoryRouter.use(requireAuth);
 inventoryRouter.get('/products', async (req, res, next) => {
@@ -105,7 +121,7 @@ inventoryRouter.get('/products', async (req, res, next) => {
       WHERE p.is_active = TRUE AND p.user_id = ?
       GROUP BY p.id, p.name, p.description, p.stock, p.minimum_stock, p.price, p.category_id, c.name, b.name
       ORDER BY p.name ASC`, [userId]);
-        res.json(rows.map((product) => ({ ...product, stock: Number(product.stock), minimumStock: Number(product.minimumStock), price: String(product.price), images: product.imageUrls ? product.imageUrls.split('|') : [] })));
+        res.json(rows.map((product) => ({ ...product, stock: Number(product.stock), minimumStock: Number(product.minimumStock), price: String(product.price), images: cleanImageUrls(product.imageUrls) })));
     }
     catch (error) {
         next(error);
