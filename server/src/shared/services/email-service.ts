@@ -8,7 +8,7 @@ export async function sendVerificationEmail(toEmail: string, userName: string, c
   console.log(`==================================================\n`)
 
   const apiKey = (process.env.BREVO_API_KEY || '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').trim()
-  const senderEmail = (process.env.BREVO_SENDER_EMAIL || 'starrywrap.inventory@gmail.com').trim()
+  const senderEmail = (process.env.BREVO_SENDER_EMAIL || 'abrarjunaed22@gmail.com').trim()
   const senderName = (process.env.BREVO_SENDER_NAME || 'Starry Wrap').trim()
 
   if (!apiKey) {
