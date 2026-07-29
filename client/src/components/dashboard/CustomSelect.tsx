@@ -47,20 +47,18 @@ export function CustomSelect({
   }, [])
 
   useEffect(() => {
-    if (isOpen && containerRef.current) {
-      if (direction === 'up') {
+    if (direction === 'up') {
+      setIsDropUp(true)
+    } else if (direction === 'down') {
+      setIsDropUp(false)
+    } else if (isOpen && containerRef.current) {
+      const rect = containerRef.current.getBoundingClientRect()
+      const spaceBelow = window.innerHeight - rect.bottom
+      const spaceAbove = rect.top
+      if (spaceBelow < 250 && spaceAbove > 100) {
         setIsDropUp(true)
-      } else if (direction === 'down') {
-        setIsDropUp(false)
       } else {
-        const rect = containerRef.current.getBoundingClientRect()
-        const spaceBelow = window.innerHeight - rect.bottom
-        const spaceAbove = rect.top
-        if (spaceBelow < 210 && spaceAbove > 150) {
-          setIsDropUp(true)
-        } else {
-          setIsDropUp(false)
-        }
+        setIsDropUp(false)
       }
     }
   }, [isOpen, direction])

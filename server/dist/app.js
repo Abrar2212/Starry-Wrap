@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import express from 'express';
 import helmet from 'helmet';
 import morgan from 'morgan';
+import fs from 'node:fs';
 import path from 'node:path';
 import { apiRouter } from './interfaces/routes/index.js';
 import { healthRouter } from './interfaces/routes/health.js';
@@ -40,9 +41,23 @@ export function createApp() {
     app.use('/uploads', express.static(path.join(process.cwd(), env.uploadDir)));
     app.use('/health', healthRouter);
     app.use('/api', apiRouter);
-    app.use((_req, res) => {
-        res.status(404).json({ message: 'Route not found' });
-    });
+    const clientDistPath = path.join(process.cwd(), '../client/dist');
+    const localClientDistPath = path.join(process.cwd(), 'client/dist');
+    const distPath = fs.existsSync(clientDistPath) ? clientDistPath : fs.existsSync(localClientDistPath) ? localClientDistPath : null;
+    if (distPath) {
+        app.use(express.static(distPath));
+        app.get('*', (req, res, next) => {
+            if (req.path.startsWith('/api') || req.path.startsWith('/uploads') || req.path.startsWith('/health')) {
+                return next();
+            }
+            res.sendFile(path.join(distPath, 'index.html'));
+        });
+    }
+    else {
+        app.use((_req, res) => {
+            res.status(404).json({ message: 'Route not found' });
+        });
+    }
     app.use(errorHandler);
     return app;
 }

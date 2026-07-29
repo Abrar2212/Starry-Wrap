@@ -189,6 +189,7 @@ export function AllProductsTable({
                       value={currentStatus}
                       onChange={(val) => handleQuickStatusChange(product, val as 'STOCK' | 'STOCK_OUT' | 'RESTOCK')}
                       disabled={updatingId === product.id}
+                      direction="up"
                       style={{ minWidth: '160px' }}
                     />
                   </td>
