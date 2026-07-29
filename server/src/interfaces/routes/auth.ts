@@ -97,6 +97,7 @@ authRouter.post('/signup', async (req, res, next) => {
       message: 'Account created! Please enter the 6-digit code sent to your email.',
       requiresVerification: true,
       email: emailLower,
+      ...(process.env.SHOW_DEV_OTP === 'true' || process.env.NODE_ENV !== 'production' ? { devCode: otpCode } : {}),
     })
   } catch (error) {
     next(error)
@@ -160,7 +161,10 @@ authRouter.post('/resend-code', async (req, res, next) => {
 
     void sendVerificationEmail(emailLower, userRow.name, otpCode)
 
-    res.json({ message: 'A new 6-digit verification code has been sent to your email.' })
+    res.json({
+      message: 'A new 6-digit verification code has been sent to your email.',
+      ...(process.env.SHOW_DEV_OTP === 'true' || process.env.NODE_ENV !== 'production' ? { devCode: otpCode } : {}),
+    })
   } catch (error) {
     next(error)
   }
@@ -195,6 +199,7 @@ authRouter.post('/login', async (req, res, next) => {
         message: 'Your email address is not verified yet. A 6-digit code has been sent to your email.',
         requiresVerification: true,
         email: emailLower,
+        ...(process.env.SHOW_DEV_OTP === 'true' || process.env.NODE_ENV !== 'production' ? { devCode: otpCode } : {}),
       })
     }
 

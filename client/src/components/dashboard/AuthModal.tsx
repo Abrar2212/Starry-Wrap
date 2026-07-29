@@ -107,7 +107,13 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login
         body: JSON.stringify({ email: email.trim() }),
       })
       const data = await response.json().catch(() => ({}))
-      setMessage({ text: data.message || 'Resend request completed', isError: !response.ok })
+      if (data.devCode) {
+        setVerificationCode(data.devCode)
+      }
+      setMessage({
+        text: (data.message || 'Resend request completed') + (data.devCode ? ` (Dev Code: ${data.devCode})` : ''),
+        isError: !response.ok,
+      })
     } catch (err: any) {
       console.error('Resend code error:', err)
       setMessage({ text: err?.message || 'Error resending code. Please try again.', isError: true })
@@ -154,7 +160,13 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login
       const data = await response.json().catch(() => ({}))
 
       if (data.requiresVerification) {
-        setMessage({ text: data.message || 'Verification required', isError: false })
+        if (data.devCode) {
+          setVerificationCode(data.devCode)
+        }
+        setMessage({
+          text: (data.message || 'Verification required') + (data.devCode ? ` (Dev Code: ${data.devCode})` : ''),
+          isError: false,
+        })
         setMode('verify')
         return
       }

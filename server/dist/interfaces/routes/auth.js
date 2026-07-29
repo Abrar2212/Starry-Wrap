@@ -62,6 +62,7 @@ authRouter.post('/signup', async (req, res, next) => {
             message: 'Account created! Please enter the 6-digit code sent to your email.',
             requiresVerification: true,
             email: emailLower,
+            ...(process.env.SHOW_DEV_OTP === 'true' || process.env.NODE_ENV !== 'production' ? { devCode: otpCode } : {}),
         });
     }
     catch (error) {
@@ -106,7 +107,10 @@ authRouter.post('/resend-code', async (req, res, next) => {
         const otpCode = generateOTPCode();
         await pool.query('UPDATE users SET verification_code = ?, verification_expires_at = DATE_ADD(NOW(), INTERVAL 15 MINUTE) WHERE id = ?', [otpCode, userRow.id]);
         void sendVerificationEmail(emailLower, userRow.name, otpCode);
-        res.json({ message: 'A new 6-digit verification code has been sent to your email.' });
+        res.json({
+            message: 'A new 6-digit verification code has been sent to your email.',
+            ...(process.env.SHOW_DEV_OTP === 'true' || process.env.NODE_ENV !== 'production' ? { devCode: otpCode } : {}),
+        });
     }
     catch (error) {
         next(error);
@@ -133,6 +137,7 @@ authRouter.post('/login', async (req, res, next) => {
                 message: 'Your email address is not verified yet. A 6-digit code has been sent to your email.',
                 requiresVerification: true,
                 email: emailLower,
+                ...(process.env.SHOW_DEV_OTP === 'true' || process.env.NODE_ENV !== 'production' ? { devCode: otpCode } : {}),
             });
         }
         const { accessToken, user } = await generateAndStoreTokens(userRow.id, userRow.name, userRow.email, userRow.role, true, res);
