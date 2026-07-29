@@ -31,7 +31,7 @@ export function ProductOverview({ product, onImagesUpdated }: Props) {
     if (!files.length) return
     setMessage('Uploading photos…')
     const form = new FormData()
-    files.slice(0, 5).forEach((file) => form.append('images', file))
+    files.slice(0, 10).forEach((file) => form.append('images', file))
     const response = await authFetch(`/api/inventory/products/${productId}/images`, { method: 'POST', body: form })
     const body = await response.json().catch(() => ({}))
     setMessage(response.ok ? `${files.length} photo${files.length === 1 ? '' : 's'} added.` : body.message ?? 'Photo upload failed.')
@@ -39,15 +39,35 @@ export function ProductOverview({ product, onImagesUpdated }: Props) {
     if (response.ok) onImagesUpdated()
   }
 
+  async function deletePhoto(imageUrl: string, event: React.MouseEvent) {
+    event.stopPropagation()
+    if (!window.confirm('Delete this photo?')) return
+    setMessage('Deleting photo…')
+    const response = await authFetch(`/api/inventory/products/${productId}/images`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ imageUrl }),
+    })
+    if (response.ok) {
+      setMessage('Photo deleted.')
+      if (selectedImgIndex > 0) setSelectedImgIndex(0)
+      onImagesUpdated()
+    } else {
+      const body = await response.json().catch(() => ({}))
+      setMessage(body.message || 'Failed to delete photo.')
+    }
+  }
+
   return (
     <section className="panel panel--product" aria-labelledby="product-title">
       <div className="panel__media">
-        <div className="product-image">
+        <div className="product-image" style={{ background: '#fff8f5', border: '1px solid rgba(129, 117, 110, 0.18)' }}>
           {mainImage ? (
             <img
               className="product-image__photo"
               src={apiUrl(mainImage)}
               alt={product.name}
+              style={{ objectFit: 'cover', padding: 0 }}
               onLoad={(e) => {
                 e.currentTarget.style.display = 'block'
               }}
@@ -56,11 +76,10 @@ export function ProductOverview({ product, onImagesUpdated }: Props) {
               }}
             />
           ) : (
-            <div style={{ display: 'grid', placeItems: 'center', height: '100%', color: '#7b5455', fontSize: '2rem' }}>
+            <div style={{ display: 'grid', placeItems: 'center', height: '100%', color: '#7b5455', fontSize: '2.5rem' }}>
               ✦
             </div>
           )}
-          <div className="product-image__glow" />
           <div className="product-image__badge">{isLow ? 'Restock soon' : 'In stock'}</div>
         </div>
       </div>
@@ -88,35 +107,42 @@ export function ProductOverview({ product, onImagesUpdated }: Props) {
         </div>
 
         <div className="product-photo-actions">
-          <input ref={inputRef} type="file" accept="image/*" multiple hidden onChange={uploadPhotos} />
+          <input ref={inputRef} type="file" accept="image/*,.heic,.heif,.avif,.webp,.png,.jpg,.jpeg,.gif,.svg,.bmp,.tiff" multiple hidden onChange={uploadPhotos} />
           <button type="button" className="button-ghost" onClick={() => inputRef.current?.click()}>
-            📷 Add photos
+            📷 Add photos (up to 10)
           </button>
-          <span>{product.images.length} photo{product.images.length === 1 ? '' : 's'} saved</span>
+          <span>{product.images.length}/10 photos saved</span>
           {message && <span role="status">{message}</span>}
         </div>
 
         {product.images.length > 0 && (
           <div className="product-gallery">
             {product.images.map((image, idx) => (
-              <img
+              <div
                 key={image}
-                src={apiUrl(image)}
-                alt={`${product.name} thumbnail ${idx + 1}`}
+                className={`gallery-thumb-item ${idx === selectedImgIndex ? 'gallery-thumb-item--selected' : ''}`}
                 onClick={() => setSelectedImgIndex(idx)}
-                onLoad={(e) => {
-                  e.currentTarget.style.display = 'inline-block'
-                }}
-                onError={(e) => {
-                  e.currentTarget.style.display = 'none'
-                }}
-                style={{
-                  cursor: 'pointer',
-                  border: idx === selectedImgIndex ? '2px solid #7b5455' : '2px solid transparent',
-                  opacity: idx === selectedImgIndex ? 1 : 0.7,
-                  transition: 'all 0.15s ease',
-                }}
-              />
+                title="Click to view photo"
+              >
+                <img
+                  src={apiUrl(image)}
+                  alt={`${product.name} thumbnail ${idx + 1}`}
+                  onLoad={(e) => {
+                    e.currentTarget.style.display = 'block'
+                  }}
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none'
+                  }}
+                />
+                <button
+                  type="button"
+                  className="gallery-thumb-delete"
+                  title="Delete photo"
+                  onClick={(e) => deletePhoto(image, e)}
+                >
+                  &times;
+                </button>
+              </div>
             ))}
           </div>
         )}

@@ -169,7 +169,7 @@ inventoryRouter.post('/categories', async (req: AuthenticatedRequest, res, next)
   } catch (error) { next(error) }
 })
 
-inventoryRouter.post('/products', upload.array('images', 5), async (req: AuthenticatedRequest, res, next) => {
+inventoryRouter.post('/products', upload.array('images', 10), async (req: AuthenticatedRequest, res, next) => {
   try {
     const input = productSchema.parse({
       ...req.body,
@@ -300,7 +300,7 @@ inventoryRouter.post('/upload', upload.single('image'), async (req: Authenticate
   } catch (error) { next(error) }
 })
 
-inventoryRouter.post('/products/:id/images', upload.array('images', 5), async (req: AuthenticatedRequest, res, next) => {
+inventoryRouter.post('/products/:id/images', upload.array('images', 10), async (req: AuthenticatedRequest, res, next) => {
   try {
     const userId = req.user?.id
     const [[product]] = await pool.query<RowDataPacket[]>('SELECT id FROM products WHERE id = ? AND (user_id = ? OR user_id IS NULL)', [req.params.id, userId])
@@ -315,6 +315,35 @@ inventoryRouter.post('/products/:id/images', upload.array('images', 5), async (r
       await Promise.all(uploadedImages.map((img) => pool.query('INSERT INTO product_images (id, image_url, public_id, product_id) VALUES (UUID(), ?, ?, ?)', [img.url, img.publicId || null, req.params.id])))
     }
     res.status(201).json({ message: 'Photos uploaded', images: uploadedImages.map((i) => i.url) })
+  } catch (error) { next(error) }
+})
+
+inventoryRouter.delete('/products/:id/images', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const userId = req.user?.id
+    const imageUrl = req.body?.imageUrl
+    if (!imageUrl) throw new AppError('Image URL required', 400)
+
+    const [[imgRow]] = await pool.query<RowDataPacket[]>(
+      'SELECT public_id FROM product_images WHERE product_id = ? AND image_url = ?',
+      [req.params.id, imageUrl]
+    )
+    if (imgRow?.public_id) {
+      await deleteFromCloudinary(imgRow.public_id)
+    }
+
+    await pool.query('DELETE FROM product_images WHERE product_id = ? AND image_url = ?', [req.params.id, imageUrl])
+
+    const [[prod]] = await pool.query<RowDataPacket[]>('SELECT image_url FROM products WHERE id = ? AND (user_id = ? OR user_id IS NULL)', [req.params.id, userId])
+    if (prod?.image_url === imageUrl) {
+      const [[nextImg]] = await pool.query<RowDataPacket[]>('SELECT image_url, public_id FROM product_images WHERE product_id = ? ORDER BY created_at ASC LIMIT 1', [req.params.id])
+      await pool.query(
+        'UPDATE products SET image_url = ?, image_public_id = ? WHERE id = ?',
+        [nextImg?.image_url || null, nextImg?.public_id || null, req.params.id]
+      )
+    }
+
+    res.status(200).json({ message: 'Photo deleted successfully' })
   } catch (error) { next(error) }
 })
 

@@ -126,8 +126,8 @@ export function CategoryPanels({ products, categories, onProductAdded, onShowToa
           </label>
 
           <label>
-            <span>Product photos (up to 5)</span>
-            <input name="images" type="file" accept="image/*" multiple />
+            <span>Product photos (up to 10, any format)</span>
+            <input name="images" type="file" accept="image/*,.heic,.heif,.avif,.webp,.png,.jpg,.jpeg,.gif,.svg,.bmp,.tiff" multiple />
           </label>
 
           <button className="button-primary" type="submit" disabled={loading} style={{ width: '100%', padding: '14px', marginTop: '6px' }}>
