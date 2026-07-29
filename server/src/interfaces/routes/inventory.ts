@@ -155,7 +155,9 @@ inventoryRouter.get('/products', async (req: AuthenticatedRequest, res, next) =>
 
     const [products] = await pool.query<RowDataPacket[]>(
       `SELECT p.id, p.name, p.price, p.stock, p.minimum_stock AS minimumStock,
-              p.image_url, p.category_id AS categoryId, c.name AS categoryName
+              p.image_url,
+              (SELECT pi.image_url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.created_at ASC LIMIT 1) AS fallback_image_url,
+              p.category_id AS categoryId, c.name AS categoryName
        FROM products p
        LEFT JOIN categories c ON c.id = p.category_id
        WHERE ${whereSql}
@@ -170,9 +172,8 @@ inventoryRouter.get('/products', async (req: AuthenticatedRequest, res, next) =>
     res.setHeader('X-Total-Pages', Math.ceil(total / limit).toString())
 
     const formattedProducts = products.map((p) => {
-      const primaryUrl = (p.image_url && (p.image_url.startsWith('http://') || p.image_url.startsWith('https://')))
-        ? p.image_url
-        : null
+      const rawUrl = p.image_url || p.fallback_image_url
+      const primaryUrl = isValidImageUrl(rawUrl) ? rawUrl : null
       return {
         id: p.id,
         name: p.name,

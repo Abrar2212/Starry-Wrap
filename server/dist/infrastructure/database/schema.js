@@ -114,8 +114,8 @@ export async function initializeDatabase() {
         await pool.query('UPDATE stock_movements SET balance_after = NULL WHERE balance_after = 0');
     }
     try {
-        await pool.query(`UPDATE products SET image_url = NULL WHERE image_url IS NOT NULL AND image_url NOT LIKE 'http://%' AND image_url NOT LIKE 'https://%'`);
-        await pool.query(`DELETE FROM product_images WHERE image_url NOT LIKE 'http://%' AND image_url NOT LIKE 'https://%'`);
+        await pool.query(`UPDATE products SET image_url = NULL WHERE image_url IS NOT NULL AND image_url NOT LIKE 'http://%' AND image_url NOT LIKE 'https://%' AND image_url NOT LIKE 'data:image/%'`);
+        await pool.query(`DELETE FROM product_images WHERE image_url NOT LIKE 'http://%' AND image_url NOT LIKE 'https://%' AND image_url NOT LIKE 'data:image/%'`);
     }
     catch (err) {
         console.error('Image cleanup migration notice:', err);
