@@ -89,9 +89,9 @@ authRouter.post('/signup', async (req, res, next) => {
         [id, input.name, emailLower, hashedPassword, 'ADMIN', otpCode]
       )
     }
-
+console.log("Before sendVerificationEmail");
     await sendVerificationEmail(emailLower, input.name, otpCode)
-
+console.log("After sendVerificationEmail");
     res.status(201).json({
       message: 'Account created! Please enter the 6-digit code sent to your email.',
       requiresVerification: true,

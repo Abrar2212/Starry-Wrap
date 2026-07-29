@@ -41,6 +41,7 @@ export async function sendVerificationEmail(toEmail: string, userName: string, c
 
   try {
     const fromAddr = process.env.SMTP_FROM || `"Starry Wrap System" <${process.env.SMTP_USER}>`
+    console.log("Before sendMail");
     await transporter.sendMail({
       from: fromAddr,
       to: toEmail,
@@ -57,6 +58,7 @@ export async function sendVerificationEmail(toEmail: string, userName: string, c
         </div>
       `,
     })
+    console.log("After sendMail");
     console.log(`✅ Verification email sent successfully to ${toEmail} via Gmail SMTP!`)
     return true
   } catch (error) {
