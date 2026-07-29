@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { randomUUID } from 'node:crypto'
 import { extname, join } from 'node:path'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync, existsSync } from 'node:fs'
 import multer from 'multer'
 import type { ResultSetHeader, RowDataPacket } from 'mysql2'
 import { z } from 'zod'
@@ -30,6 +30,21 @@ const upload = multer({
     callback(null, true)
   },
 })
+
+function fileToDataUrl(file: Express.Multer.File): string {
+  try {
+    if (file.buffer) {
+      return `data:${file.mimetype || 'image/jpeg'};base64,${file.buffer.toString('base64')}`
+    }
+    if (file.path && existsSync(file.path)) {
+      const buffer = readFileSync(file.path)
+      return `data:${file.mimetype || 'image/jpeg'};base64,${buffer.toString('base64')}`
+    }
+  } catch (err) {
+    // Fallback
+  }
+  return `/uploads/products/${file.filename}`
+}
 
 const productSchema = z.object({
   name: z.string().trim().min(2, 'Item name must be at least 2 characters').max(255),
@@ -157,8 +172,8 @@ inventoryRouter.post('/products', upload.array('images', 5), async (req: Authent
     }
 
     const files = (req.files as Express.Multer.File[] | undefined) ?? []
-    const validFiles = files.filter((file) => file && file.filename && file.size > 0)
-    const images = validFiles.map((file) => `/uploads/products/${file.filename}`)
+    const validFiles = files.filter((file) => file && (file.filename || file.buffer) && file.size > 0)
+    const images = validFiles.map(fileToDataUrl)
     if (images.length > 0) {
       await Promise.all(images.map((imageUrl) => pool.query('INSERT INTO product_images (id, image_url, product_id) VALUES (UUID(), ?, ?)', [imageUrl, id])))
     }
@@ -239,8 +254,9 @@ inventoryRouter.post('/products/:id/images', upload.array('images', 5), async (r
     if (!product) throw new AppError('Product not found', 404)
     const files = req.files as Express.Multer.File[]
     if (!files?.length) throw new AppError('Choose at least one image', 400)
-    await Promise.all(files.map((file) => pool.query('INSERT INTO product_images (id, image_url, product_id) VALUES (UUID(), ?, ?)', [`/uploads/products/${file.filename}`, req.params.id])))
-    res.status(201).json({ message: 'Photos uploaded', images: files.map((file) => `/uploads/products/${file.filename}`) })
+    const images = files.map(fileToDataUrl)
+    await Promise.all(images.map((imageUrl) => pool.query('INSERT INTO product_images (id, image_url, product_id) VALUES (UUID(), ?, ?)', [imageUrl, req.params.id])))
+    res.status(201).json({ message: 'Photos uploaded', images })
   } catch (error) { next(error) }
 })
 

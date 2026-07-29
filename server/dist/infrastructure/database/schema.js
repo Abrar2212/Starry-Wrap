@@ -45,13 +45,19 @@ export async function initializeDatabase() {
     await pool.query(`
     CREATE TABLE IF NOT EXISTS product_images (
       id CHAR(36) PRIMARY KEY,
-      image_url VARCHAR(1000) NOT NULL,
+      image_url LONGTEXT NOT NULL,
       public_id VARCHAR(255) NULL,
       product_id CHAR(36) NOT NULL,
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       CONSTRAINT fk_images_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
     ) ENGINE=InnoDB
   `);
+    try {
+        await pool.query(`ALTER TABLE product_images MODIFY COLUMN image_url LONGTEXT NOT NULL`);
+    }
+    catch (err) {
+        // Column already LONGTEXT
+    }
     await pool.query(`
     CREATE TABLE IF NOT EXISTS stock_movements (
       id CHAR(36) PRIMARY KEY,
