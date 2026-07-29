@@ -57,14 +57,12 @@ authRouter.post('/signup', async (req, res, next) => {
         else {
             await pool.query('INSERT INTO users (id, name, email, password, role, is_email_verified, verification_code, verification_expires_at) VALUES (?, ?, ?, ?, ?, FALSE, ?, DATE_ADD(NOW(), INTERVAL 15 MINUTE))', [id, input.name, emailLower, hashedPassword, 'ADMIN', otpCode]);
         }
-        const emailSent = await sendVerificationEmail(emailLower, input.name, otpCode);
+        void sendVerificationEmail(emailLower, input.name, otpCode);
         res.status(201).json({
-            message: emailSent
-                ? 'Account created! Please check your email for the 6-digit verification code.'
-                : 'Account created! Enter the 6-digit verification code below to verify your account.',
+            message: 'Account created! Please enter the 6-digit code sent to your email.',
             requiresVerification: true,
             email: emailLower,
-            devCode: otpCode,
+            ...(process.env.SHOW_DEV_OTP === 'true' || process.env.NODE_ENV !== 'production' ? { devCode: otpCode } : {}),
         });
     }
     catch (error) {
@@ -108,12 +106,10 @@ authRouter.post('/resend-code', async (req, res, next) => {
         }
         const otpCode = generateOTPCode();
         await pool.query('UPDATE users SET verification_code = ?, verification_expires_at = DATE_ADD(NOW(), INTERVAL 15 MINUTE) WHERE id = ?', [otpCode, userRow.id]);
-        const emailSent = await sendVerificationEmail(emailLower, userRow.name, otpCode);
+        void sendVerificationEmail(emailLower, userRow.name, otpCode);
         res.json({
-            message: emailSent
-                ? 'A new 6-digit verification code has been sent to your email.'
-                : 'Verification code regenerated! Enter the code below.',
-            devCode: otpCode,
+            message: 'A new 6-digit verification code has been sent to your email.',
+            ...(process.env.SHOW_DEV_OTP === 'true' || process.env.NODE_ENV !== 'production' ? { devCode: otpCode } : {}),
         });
     }
     catch (error) {
