@@ -378,12 +378,15 @@
   position: absolute;
   top: 18px;
   right: 18px;
+  z-index: 10;
   padding: 8px 12px;
   border-radius: 999px;
   background: #7b5455;
   color: #fff8f5;
   font-size: 0.82rem;
   font-weight: 700;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
 }
 
 .product-image__chair {

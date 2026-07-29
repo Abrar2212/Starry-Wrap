@@ -98,7 +98,7 @@ export function ProductOverview({ product, onImagesUpdated }: Props) {
               ✦
             </div>
           )}
-          <div className="product-image__badge">{isLow ? 'Restock soon' : 'In stock'}</div>
+          <div className="product-image__badge" style={{ zIndex: 10 }}>{isLow ? 'Restock soon' : 'In stock'}</div>
         </div>
       </div>
 
