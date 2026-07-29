@@ -31,8 +31,10 @@ function getTransporter() {
 export function generateOTPCode(): string {
   return Math.floor(100000 + Math.random() * 900000).toString()
 }
-
+console.log("About to call sendVerificationEmail");
 export async function sendVerificationEmail(toEmail: string, userName: string, code: string): Promise<boolean> {
+ console.log("sendVerificationEmail returned");
+ 
   console.log(`\n==================================================`)
   console.log(`✉️  EMAIL VERIFICATION CODE FOR ${toEmail}: [ ${code} ]`)
   console.log(`==================================================\n`)

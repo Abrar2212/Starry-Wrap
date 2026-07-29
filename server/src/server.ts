@@ -4,6 +4,7 @@ import { env } from './config/env.js'
 import { pingDatabase, pool } from './infrastructure/database/mysql.js'
 import { initializeDatabase } from './infrastructure/database/schema.js'
 
+console.log("Backend version: SMTP Debug v2");
 async function main() {
   try {
     await initializeDatabase()
