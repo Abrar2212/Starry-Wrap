@@ -11,16 +11,14 @@ import { upload } from '../../shared/services/upload.js';
 async function processImageUploads(files) {
     if (!files || files.length === 0)
         return [];
-    const results = [];
-    for (const file of files) {
+    const promises = files.map(async (file) => {
         if (!file)
-            continue;
+            return null;
         if (file.path || file.secure_url) {
-            results.push({
+            return {
                 url: file.path || file.secure_url,
                 publicId: file.filename || file.public_id || '',
-            });
-            continue;
+            };
         }
         if (file.buffer && file.buffer.length > 0) {
             const mime = file.mimetype || 'image/png';
@@ -28,17 +26,18 @@ async function processImageUploads(files) {
             try {
                 const cRes = await uploadToCloudinary({ buffer: file.buffer, mimetype: mime });
                 if (cRes && cRes.secure_url) {
-                    results.push({ url: cRes.secure_url, publicId: cRes.public_id });
-                    continue;
+                    return { url: cRes.secure_url, publicId: cRes.public_id };
                 }
             }
             catch (err) {
                 console.error('Cloudinary buffer upload error, using Data URI fallback:', err);
             }
-            results.push({ url: dataUri, publicId: '' });
+            return { url: dataUri, publicId: '' };
         }
-    }
-    return results;
+        return null;
+    });
+    const results = await Promise.all(promises);
+    return results.filter((r) => r !== null);
 }
 const productSchema = z.object({
     name: z.string().trim().min(2, 'Item name must be at least 2 characters').max(255),

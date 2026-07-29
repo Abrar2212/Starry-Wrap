@@ -21,15 +21,13 @@ type ProductRow = RowDataPacket & {
 
 async function processImageUploads(files: Express.Multer.File[]): Promise<{ url: string; publicId: string }[]> {
   if (!files || files.length === 0) return []
-  const results: { url: string; publicId: string }[] = []
-  for (const file of files) {
-    if (!file) continue
+  const promises = files.map(async (file) => {
+    if (!file) return null
     if ((file as any).path || (file as any).secure_url) {
-      results.push({
+      return {
         url: (file as any).path || (file as any).secure_url,
         publicId: (file as any).filename || (file as any).public_id || '',
-      })
-      continue
+      }
     }
     if (file.buffer && file.buffer.length > 0) {
       const mime = file.mimetype || 'image/png'
@@ -37,16 +35,17 @@ async function processImageUploads(files: Express.Multer.File[]): Promise<{ url:
       try {
         const cRes = await uploadToCloudinary({ buffer: file.buffer, mimetype: mime })
         if (cRes && cRes.secure_url) {
-          results.push({ url: cRes.secure_url, publicId: cRes.public_id })
-          continue
+          return { url: cRes.secure_url, publicId: cRes.public_id }
         }
       } catch (err) {
         console.error('Cloudinary buffer upload error, using Data URI fallback:', err)
       }
-      results.push({ url: dataUri, publicId: '' })
+      return { url: dataUri, publicId: '' }
     }
-  }
-  return results
+    return null
+  })
+  const results = await Promise.all(promises)
+  return results.filter((r): r is { url: string; publicId: string } => r !== null)
 }
 
 const productSchema = z.object({

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { authFetch } from './api-client'
 import { apiUrl } from '../../config'
 import type { InventoryProduct } from './types'
@@ -9,6 +9,11 @@ export function ProductOverview({ product, onImagesUpdated }: Props) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [message, setMessage] = useState('')
   const [selectedImgIndex, setSelectedImgIndex] = useState(0)
+  const [imageList, setImageList] = useState<string[]>(product?.images ?? [])
+
+  useEffect(() => {
+    setImageList(product?.images ?? [])
+  }, [product?.id, product?.images])
 
   if (!product) {
     return (
@@ -24,7 +29,10 @@ export function ProductOverview({ product, onImagesUpdated }: Props) {
 
   const isLow = product.stock <= product.minimumStock
   const productId = product.id
-  const mainImage = (selectedImgIndex === 0 && product.image_url) ? product.image_url : (product.images[selectedImgIndex] || product.image_url || product.images[0] || null)
+  const displayImages = imageList.length > 0 ? imageList : (product.images.length > 0 ? product.images : (product.image_url ? [product.image_url] : []))
+  const mainImage = (selectedImgIndex === 0 && product.image_url)
+    ? product.image_url
+    : (displayImages[selectedImgIndex] || product.image_url || displayImages[0] || null)
 
   async function uploadPhotos(event: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? [])
@@ -36,13 +44,22 @@ export function ProductOverview({ product, onImagesUpdated }: Props) {
     const body = await response.json().catch(() => ({}))
     setMessage(response.ok ? `${files.length} photo${files.length === 1 ? '' : 's'} added.` : body.message ?? 'Photo upload failed.')
     event.target.value = ''
-    if (response.ok) onImagesUpdated()
+    if (response.ok) {
+      if (Array.isArray(body.images) && body.images.length > 0) {
+        setImageList((prev) => Array.from(new Set([...prev, ...body.images])))
+      }
+      onImagesUpdated()
+    }
   }
 
   async function deletePhoto(imageUrl: string, event: React.MouseEvent) {
     event.stopPropagation()
     if (!window.confirm('Delete this photo?')) return
     setMessage('Deleting photo…')
+    // Optimistic UI delete
+    setImageList((prev) => prev.filter((img) => img !== imageUrl))
+    if (selectedImgIndex > 0) setSelectedImgIndex(0)
+
     const response = await authFetch(`/api/inventory/products/${productId}/images`, {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
@@ -50,11 +67,12 @@ export function ProductOverview({ product, onImagesUpdated }: Props) {
     })
     if (response.ok) {
       setMessage('Photo deleted.')
-      if (selectedImgIndex > 0) setSelectedImgIndex(0)
       onImagesUpdated()
     } else {
       const body = await response.json().catch(() => ({}))
       setMessage(body.message || 'Failed to delete photo.')
+      // Rollback on failure
+      setImageList(product?.images ?? [])
     }
   }
 
@@ -111,13 +129,13 @@ export function ProductOverview({ product, onImagesUpdated }: Props) {
           <button type="button" className="button-ghost" onClick={() => inputRef.current?.click()}>
             📷 Add photos (up to 10)
           </button>
-          <span>{product.images.length}/10 photos saved</span>
+          <span>{displayImages.length}/10 photos saved</span>
           {message && <span role="status">{message}</span>}
         </div>
 
-        {product.images.length > 0 && (
+        {displayImages.length > 0 && (
           <div className="product-gallery">
-            {product.images.map((image, idx) => (
+            {displayImages.map((image, idx) => (
               <div
                 key={image}
                 className={`gallery-thumb-item ${idx === selectedImgIndex ? 'gallery-thumb-item--selected' : ''}`}
