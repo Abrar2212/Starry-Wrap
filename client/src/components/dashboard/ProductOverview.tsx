@@ -48,6 +48,9 @@ export function ProductOverview({ product, onImagesUpdated }: Props) {
               className="product-image__photo"
               src={apiUrl(mainImage)}
               alt={product.name}
+              onLoad={(e) => {
+                e.currentTarget.style.display = 'block'
+              }}
               onError={(e) => {
                 e.currentTarget.style.display = 'none'
               }}
@@ -101,8 +104,11 @@ export function ProductOverview({ product, onImagesUpdated }: Props) {
                 src={apiUrl(image)}
                 alt={`${product.name} thumbnail ${idx + 1}`}
                 onClick={() => setSelectedImgIndex(idx)}
+                onLoad={(e) => {
+                  e.currentTarget.style.display = 'inline-block'
+                }}
                 onError={(e) => {
-                  e.currentTarget.style.opacity = '0.3'
+                  e.currentTarget.style.display = 'none'
                 }}
                 style={{
                   cursor: 'pointer',

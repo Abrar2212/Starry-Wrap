@@ -11,25 +11,22 @@ function initCloudinary() {
 export async function uploadToCloudinary(fileInput, folder = 'starry-wrap') {
     initCloudinary();
     try {
-        if (typeof fileInput === 'string') {
-            const result = await cloudinary.uploader.upload(fileInput, {
-                folder,
-                resource_type: 'auto',
-            });
-            console.log('Cloudinary upload string success:', result.secure_url, result.public_id);
-            return { secure_url: result.secure_url, public_id: result.public_id };
+        let uploadStr = '';
+        if (Buffer.isBuffer(fileInput)) {
+            uploadStr = `data:image/jpeg;base64,${fileInput.toString('base64')}`;
         }
-        return new Promise((resolve, reject) => {
-            const stream = cloudinary.uploader.upload_stream({ folder, resource_type: 'auto' }, (error, result) => {
-                if (error || !result) {
-                    console.error('Cloudinary stream upload error:', error);
-                    return reject(error || new Error('Cloudinary upload stream failed'));
-                }
-                console.log('Cloudinary upload stream success:', result.secure_url, result.public_id);
-                resolve({ secure_url: result.secure_url, public_id: result.public_id });
-            });
-            stream.end(fileInput);
+        else {
+            uploadStr = fileInput;
+        }
+        if (!uploadStr || uploadStr.trim() === '') {
+            throw new Error('Empty image payload provided for Cloudinary upload');
+        }
+        const result = await cloudinary.uploader.upload(uploadStr, {
+            folder,
+            resource_type: 'auto',
         });
+        console.log('Cloudinary upload success:', result.secure_url, result.public_id);
+        return { secure_url: result.secure_url, public_id: result.public_id };
     }
     catch (error) {
         console.error('Cloudinary upload error:', error);
