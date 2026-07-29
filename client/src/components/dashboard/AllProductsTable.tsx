@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { authFetch } from './api-client'
+import { apiUrl } from '../../config'
 import { EditProductModal } from './EditProductModal'
 import { CustomSelect } from './CustomSelect'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
@@ -155,7 +156,7 @@ export function AllProductsTable({
                   <td onClick={() => onSelect(product.id)} style={{ cursor: 'pointer' }}>
                     {product.images[0] ? (
                       <div className="product-photo-cell">
-                        <img className="product-thumb" src={product.images[0]} alt={`${product.name} thumbnail`} />
+                        <img className="product-thumb" src={apiUrl(product.images[0])} alt={`${product.name} thumbnail`} />
                         <small>
                           {product.images.length} photo{product.images.length === 1 ? '' : 's'}
                         </small>

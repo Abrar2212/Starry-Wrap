@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { authFetch } from './api-client'
+import { apiUrl } from '../../config'
 import type { InventoryProduct } from './types'
 
 type Props = { product: InventoryProduct | null; onImagesUpdated: () => void }
@@ -43,7 +44,7 @@ export function ProductOverview({ product, onImagesUpdated }: Props) {
       <div className="panel__media">
         <div className="product-image">
           {mainImage ? (
-            <img className="product-image__photo" src={mainImage} alt={product.name} />
+            <img className="product-image__photo" src={apiUrl(mainImage)} alt={product.name} />
           ) : (
             <div style={{ display: 'grid', placeItems: 'center', height: '100%', color: '#7b5455', fontSize: '2rem' }}>
               ✦
@@ -90,7 +91,7 @@ export function ProductOverview({ product, onImagesUpdated }: Props) {
             {product.images.map((image, idx) => (
               <img
                 key={image}
-                src={image}
+                src={apiUrl(image)}
                 alt={`${product.name} thumbnail ${idx + 1}`}
                 onClick={() => setSelectedImgIndex(idx)}
                 style={{
