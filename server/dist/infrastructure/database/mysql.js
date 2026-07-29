@@ -12,6 +12,9 @@ export function getPool() {
             waitForConnections: true,
             connectionLimit: 10,
             namedPlaceholders: true,
+            ssl: {
+                rejectUnauthorized: false,
+            },
         });
     }
     return poolInstance;
