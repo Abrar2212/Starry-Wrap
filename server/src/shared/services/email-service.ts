@@ -1,26 +1,31 @@
 import nodemailer from 'nodemailer'
 
 function getTransporter() {
-  const host = process.env.SMTP_HOST || 'smtp.gmail.com'
-  const port = Number(process.env.SMTP_PORT) || 465
-  const user = process.env.SMTP_USER || ''
-  const pass = (process.env.SMTP_PASS || '').replace(/\s+/g, '')
+  const host = process.env.SMTP_HOST || "smtp.gmail.com";
+  const port = Number(process.env.SMTP_PORT) || 465;
+  const user = process.env.SMTP_USER || "";
+  const pass = (process.env.SMTP_PASS || "").replace(/\s+/g, "");
 
-  if (!user || !pass) return null
-
-  if (host.includes('gmail')) {
-    return nodemailer.createTransport({
-      service: 'gmail',
-      auth: { user, pass },
-    })
-  }
+  if (!user || !pass) return null;
 
   return nodemailer.createTransport({
     host,
     port,
     secure: port === 465,
-    auth: { user, pass },
-  })
+    auth: {
+      user,
+      pass,
+    },
+
+    // Timeouts
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 10000,
+
+    tls: {
+      rejectUnauthorized: false,
+    },
+  });
 }
 
 export function generateOTPCode(): string {
@@ -41,6 +46,10 @@ export async function sendVerificationEmail(toEmail: string, userName: string, c
 
   try {
     const fromAddr = process.env.SMTP_FROM || `"Starry Wrap System" <${process.env.SMTP_USER}>`
+    console.log("Verifying SMTP...");
+    await transporter.verify();
+    console.log("SMTP verified!");
+    
     console.log("Before sendMail");
     await transporter.sendMail({
       from: fromAddr,
