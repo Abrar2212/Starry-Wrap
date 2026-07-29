@@ -18,24 +18,27 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
-* {
+*, *::before, *::after {
   box-sizing: border-box;
 }
 
-html {
-  min-height: 100%;
-}
-
-body {
+html, body {
   margin: 0;
-  min-width: 320px;
-  min-height: 100vh;
-}
-
-body {
+  padding: 0;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  min-height: 100%;
   background:
     radial-gradient(circle at top, rgba(251, 221, 202, 0.7), transparent 34%),
     linear-gradient(180deg, #fff8f5 0%, #fbebe1 58%, #f5e5db 100%);
+}
+
+#root {
+  min-height: 100vh;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
 }
 
 a {
@@ -47,8 +50,4 @@ input,
 textarea,
 select {
   font: inherit;
-}
-
-#root {
-  min-height: 100vh;
 }

@@ -1,44 +1,86 @@
-import type { NavigationItem } from './types'
+import { useState } from 'react'
+import type { AuthUser, NavigationItem } from './types'
 
 type AppHeaderProps = {
   navigation: NavigationItem[]
+  user: AuthUser | null
+  onOpenAuth: (mode?: 'login' | 'signup') => void
+  onLogout: () => void
 }
 
-export function AppHeader({ navigation }: AppHeaderProps) {
+export function AppHeader({ navigation, user, onOpenAuth, onLogout }: AppHeaderProps) {
+  const [activeHash, setActiveHash] = useState('#inventory')
+
+  const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+    if (href.startsWith('#')) {
+      e.preventDefault()
+      setActiveHash(href)
+      const targetId = href.replace('#', '')
+      const el = document.getElementById(targetId)
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }
+    }
+  }
+
   return (
     <header className="app-header" id="dashboard">
       <div className="app-header__brand">
         <div>
-          <p className="app-header__eyebrow">Starry Warp</p>
-         
+          <p className="app-header__eyebrow">Starry Wrap</p>
         </div>
-       
       </div>
 
       <div className="app-header__toolbar">
         <nav className="top-nav" aria-label="Primary">
-          {navigation.map((item) => (
-            <a
-              key={item.label}
-              className={item.active ? 'top-nav__link top-nav__link--active' : 'top-nav__link'}
-              href={item.href}
-            >
-              {item.label}
-            </a>
-          ))}
+          {navigation.map((item) => {
+            const isActive = activeHash === item.href
+
+            return (
+              <a
+                key={item.label}
+                className={isActive ? 'top-nav__link top-nav__link--active' : 'top-nav__link'}
+                href={item.href}
+                onClick={(e) => handleNavClick(e, item.href)}
+              >
+                {item.label}
+              </a>
+            )
+          })}
         </nav>
 
-        <div className="search-chip" role="search">
-          <span aria-hidden="true">⌕</span>
-          <input type="text" placeholder="Search products..." />
-        </div>
-
-        <div className="toolbar-actions" aria-label="Quick actions">
-          <button type="button">Notifications</button>
-          <button type="button">Settings</button>
-          <button type="button" className="button-primary">
-            Quick Update
-          </button>
+        <div className="top-nav-auth">
+          {user ? (
+            <div className="user-profile-badge">
+              <span className="tag tag--user" title={user.email}>
+                👤 {user.name}
+              </span>
+              <button
+                type="button"
+                className="button-ghost auth-btn"
+                onClick={onLogout}
+              >
+                Log Out
+              </button>
+            </div>
+          ) : (
+            <div className="auth-btn-group">
+              <button
+                type="button"
+                className="button-ghost auth-btn"
+                onClick={() => onOpenAuth('login')}
+              >
+                Log In
+              </button>
+              <button
+                type="button"
+                className="button-primary auth-btn auth-btn--primary"
+                onClick={() => onOpenAuth('signup')}
+              >
+                Sign Up
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </header>

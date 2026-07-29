@@ -70,6 +70,41 @@ export async function initializeDatabase() {
     ) ENGINE=InnoDB
   `)
 
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS users (
+      id CHAR(36) PRIMARY KEY,
+      name VARCHAR(100) NOT NULL,
+      email VARCHAR(255) NOT NULL UNIQUE,
+      password VARCHAR(255) NOT NULL,
+      refresh_token_hash VARCHAR(255) NULL,
+      role ENUM('ADMIN', 'STAFF') NOT NULL DEFAULT 'ADMIN',
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB
+  `)
+
+  const [refreshTokenColumn] = await pool.query<RowDataPacket[]>('SHOW COLUMNS FROM users LIKE \'refresh_token_hash\'')
+  if (refreshTokenColumn.length === 0) {
+    await pool.query('ALTER TABLE users ADD COLUMN refresh_token_hash VARCHAR(255) NULL AFTER password')
+  }
+
+  const [verifiedCol] = await pool.query<RowDataPacket[]>('SHOW COLUMNS FROM users LIKE \'is_email_verified\'')
+  if (verifiedCol.length === 0) {
+    await pool.query('ALTER TABLE users ADD COLUMN is_email_verified BOOLEAN NOT NULL DEFAULT FALSE AFTER refresh_token_hash')
+    await pool.query('ALTER TABLE users ADD COLUMN verification_code VARCHAR(10) NULL AFTER is_email_verified')
+    await pool.query('ALTER TABLE users ADD COLUMN verification_expires_at TIMESTAMP NULL AFTER verification_code')
+  }
+
+  const [catUserCol] = await pool.query<RowDataPacket[]>('SHOW COLUMNS FROM categories LIKE \'user_id\'')
+  if (catUserCol.length === 0) {
+    await pool.query('ALTER TABLE categories ADD COLUMN user_id CHAR(36) NULL AFTER description')
+  }
+
+  const [prodUserCol] = await pool.query<RowDataPacket[]>('SHOW COLUMNS FROM products LIKE \'user_id\'')
+  if (prodUserCol.length === 0) {
+    await pool.query('ALTER TABLE products ADD COLUMN user_id CHAR(36) NULL AFTER brand_id')
+  }
+
   const [balanceColumn] = await pool.query<RowDataPacket[]>('SHOW COLUMNS FROM stock_movements LIKE \'balance_after\'')
   if (balanceColumn.length === 0) {
     await pool.query('ALTER TABLE stock_movements ADD COLUMN balance_after INT NULL AFTER quantity')

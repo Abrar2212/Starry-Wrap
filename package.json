@@ -1,5 +1,13 @@
 {
+  "name": "starry-wrap",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently -n \"SERVER,CLIENT\" -c \"cyan,magenta\" \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
+    "dev:server": "npm run dev --prefix server",
+    "dev:client": "npm run dev --prefix client"
+  },
   "devDependencies": {
+    "concurrently": "^9.1.2",
     "prisma": "^6.19.3"
   },
   "dependencies": {

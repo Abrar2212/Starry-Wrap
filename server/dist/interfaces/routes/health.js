@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { pool } from '../../infrastructure/database/mysql.js';
 export const healthRouter = Router();
 healthRouter.get('/', (_req, res) => {
-    res.json({ status: 'ok', service: 'starry-warp-api' });
+    res.json({ status: 'ok', service: 'starry-wrap-api' });
 });
 healthRouter.get('/db', async (_req, res, next) => {
     try {

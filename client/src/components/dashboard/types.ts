@@ -1,3 +1,10 @@
+export type AuthUser = {
+  id: string
+  name: string
+  email: string
+  role?: string
+}
+
 export type Metric = {
   label: string
   value: string
@@ -11,6 +18,13 @@ export type NavigationItem = {
 
 export type Tag = {
   label: string
+}
+
+export type Category = {
+  id: string
+  name: string
+  slug?: string
+  description?: string | null
 }
 
 export type Transaction = {
@@ -31,6 +45,7 @@ export type InventoryProduct = {
   minimumStock: number
   price: string
   categoryName: string | null
+  categoryId?: string | null
   brandName: string | null
   images: string[]
 }

@@ -2,7 +2,7 @@ export function DashboardFooter() {
   return (
     <footer className="dashboard-footer">
       <div>
-        <strong>Starry Warp</strong>
+        <strong>Starry Wrap</strong>
         <p>Inventory systems with structured operations and clean architecture.</p>
       </div>
       <nav aria-label="Footer links">

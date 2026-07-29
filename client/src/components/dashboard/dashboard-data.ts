@@ -1,17 +1,14 @@
 import type { Metric, NavigationItem, Tag, Transaction } from './types'
 
 export const topNavigation: NavigationItem[] = [
-  { label: 'Dashboard', href: '#dashboard' },
   { label: 'Inventory', href: '#inventory', active: true },
-  { label: 'History', href: '#history' },
+  { label: 'Add Product', href: '#categories' },
+  { label: 'Add Category', href: '#add-category' },
 ]
 
 export const sidebarNavigation: NavigationItem[] = [
-  { label: 'Dashboard', href: '#dashboard' },
   { label: 'Inventory', href: '#inventory', active: true },
-  { label: 'Categories', href: '#categories' },
-  { label: 'Reports', href: '#reports' },
-  { label: 'History', href: '#history' },
+  { label: 'Add Category', href: '#add-category' },
 ]
 
 export const metrics: Metric[] = [

@@ -8,75 +8,219 @@ import { z } from 'zod'
 import { pool } from '../../infrastructure/database/mysql.js'
 import { AppError } from '../../shared/errors/AppError.js'
 import { env } from '../../config/env.js'
+import { AuthenticatedRequest, requireAuth } from '../middlewares/auth.js'
 
 type ProductRow = RowDataPacket & {
   id: string; name: string; description: string | null; stock: number
-  minimumStock: number; price: string; categoryName: string | null; brandName: string | null; imageUrls: string | null
+  minimumStock: number; price: string; categoryName: string | null; categoryId: string | null; brandName: string | null; imageUrls: string | null
 }
 
 const uploadDirectory = join(process.cwd(), env.uploadDir, 'products')
 mkdirSync(uploadDirectory, { recursive: true })
 const upload = multer({
-  storage: multer.diskStorage({ destination: uploadDirectory, filename: (_req, file, callback) => callback(null, `${randomUUID()}${extname(file.originalname).toLowerCase()}`) }),
-  limits: { files: 5, fileSize: 5 * 1024 * 1024 },
-  fileFilter: (_req, file, callback) => callback(null, file.mimetype.startsWith('image/')),
+  storage: multer.diskStorage({
+    destination: uploadDirectory,
+    filename: (_req, file, callback) => callback(null, `${randomUUID()}${extname(file.originalname || '.jpg').toLowerCase()}`)
+  }),
+  limits: { files: 10, fileSize: 50 * 1024 * 1024 },
+  fileFilter: (_req, file, callback) => {
+    if (!file.originalname || file.originalname.trim() === '') {
+      return callback(null, false)
+    }
+    callback(null, true)
+  },
 })
 
 const productSchema = z.object({
-  name: z.string().trim().min(2).max(255),
-  description: z.string().trim().max(2000).optional(), price: z.coerce.number().min(0),
-  minimumStock: z.coerce.number().int().min(0).default(5), categoryId: z.string().uuid().nullable().optional(),
+  name: z.string().trim().min(2, 'Item name must be at least 2 characters').max(255),
+  description: z.string().trim().max(2000).optional().nullable(),
+  price: z.coerce.number().min(0, 'Price must be 0 or greater'),
+  stock: z.coerce.number().int().min(0, 'Stock quantity must be 0 or greater').default(0),
+  stockStatus: z.enum(['STOCK', 'STOCK_OUT', 'RESTOCK']).default('STOCK').optional(),
+  minimumStock: z.coerce.number().int().min(0).default(5).optional(),
+  categoryId: z.preprocess(
+    (val) => (!val || val === 'null' || val === 'undefined' || val === '' ? null : val),
+    z.string().uuid('Invalid category selection').nullable()
+  ).optional(),
 })
+
+const updateProductSchema = z.object({
+  name: z.string().trim().min(2).max(255).optional(),
+  description: z.string().trim().max(2000).optional().nullable(),
+  price: z.coerce.number().min(0).optional(),
+  stock: z.coerce.number().int().min(0).optional(),
+  stockStatus: z.enum(['STOCK', 'STOCK_OUT', 'RESTOCK']).optional(),
+  minimumStock: z.coerce.number().int().min(0).optional(),
+  categoryId: z.preprocess(
+    (val) => (!val || val === 'null' || val === 'undefined' || val === '' ? null : val),
+    z.string().uuid().nullable()
+  ).optional(),
+})
+
 const adjustmentSchema = z.object({
-  type: z.enum(['IN', 'OUT', 'ADJUSTMENT']), quantity: z.coerce.number().int().positive(),
+  type: z.enum(['IN', 'OUT', 'ADJUSTMENT']),
+  quantity: z.coerce.number().int().positive(),
   note: z.string().trim().max(1000).optional(),
 })
 
-export const inventoryRouter = Router()
+const categorySchema = z.object({
+  name: z.string().trim().min(2, 'Category name must be at least 2 characters').max(100),
+  slug: z.string().trim().max(150).optional(),
+  description: z.string().trim().max(2000).optional(),
+})
 
-inventoryRouter.get('/products', async (_req, res, next) => {
+export const inventoryRouter = Router()
+inventoryRouter.use(requireAuth)
+
+inventoryRouter.get('/products', async (req: AuthenticatedRequest, res, next) => {
   try {
+    const userId = req.user?.id
     const [rows] = await pool.query<ProductRow[]>(`
       SELECT p.id, p.name, p.description, p.stock, p.minimum_stock AS minimumStock,
-             p.price, c.name AS categoryName, b.name AS brandName,
+             p.price, p.category_id AS categoryId, c.name AS categoryName, b.name AS brandName,
              GROUP_CONCAT(pi.image_url ORDER BY pi.created_at SEPARATOR '|') AS imageUrls
       FROM products p LEFT JOIN categories c ON c.id = p.category_id
       LEFT JOIN brands b ON b.id = p.brand_id
       LEFT JOIN product_images pi ON pi.product_id = p.id
-      WHERE p.is_active = TRUE
-      GROUP BY p.id, p.name, p.description, p.stock, p.minimum_stock, p.price, c.name, b.name
-      ORDER BY p.name ASC`)
+      WHERE p.is_active = TRUE AND p.user_id = ?
+      GROUP BY p.id, p.name, p.description, p.stock, p.minimum_stock, p.price, p.category_id, c.name, b.name
+      ORDER BY p.name ASC`, [userId])
     res.json(rows.map((product) => ({ ...product, stock: Number(product.stock), minimumStock: Number(product.minimumStock), price: String(product.price), images: product.imageUrls ? product.imageUrls.split('|') : [] })))
   } catch (error) { next(error) }
 })
 
-inventoryRouter.get('/categories', async (_req, res, next) => {
+inventoryRouter.get('/categories', async (req: AuthenticatedRequest, res, next) => {
   try {
-    const [rows] = await pool.query<RowDataPacket[]>('SELECT id, name FROM categories ORDER BY name')
+    const userId = req.user?.id
+    const [rows] = await pool.query<RowDataPacket[]>('SELECT id, name, slug, description FROM categories WHERE user_id = ? ORDER BY name', [userId])
     res.json(rows)
   } catch (error) { next(error) }
 })
 
-inventoryRouter.post('/products', upload.array('images', 5), async (req, res, next) => {
+inventoryRouter.post('/categories', async (req: AuthenticatedRequest, res, next) => {
   try {
-    const input = productSchema.parse({ ...req.body, categoryId: req.body.categoryId || null })
+    const input = categorySchema.parse(req.body)
+    const userId = req.user?.id
+
+    const [existing] = await pool.query<RowDataPacket[]>('SELECT id, name, slug FROM categories WHERE LOWER(name) = LOWER(?) AND user_id = ?', [input.name, userId])
+    if (existing.length > 0) {
+      return res.status(200).json({ message: 'Category already exists', id: existing[0].id, name: existing[0].name, slug: existing[0].slug })
+    }
+
     const id = randomUUID()
-    const slug = `${input.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}-${id.slice(0, 8)}`
-    await pool.query<ResultSetHeader>(`INSERT INTO products (id, name, slug, sku, description, price, minimum_stock, category_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, [id, input.name, slug, `ITEM-${id.slice(0, 8).toUpperCase()}`, input.description ?? null, input.price, input.minimumStock, input.categoryId ?? null])
-    const files = (req.files as Express.Multer.File[] | undefined) ?? []
-    const images = files.map((file) => `/uploads/products/${file.filename}`)
-    await Promise.all(images.map((imageUrl) => pool.query('INSERT INTO product_images (id, image_url, product_id) VALUES (UUID(), ?, ?)', [imageUrl, id])))
-    res.status(201).json({ message: 'Product added', id, images })
+    const slug = input.slug || `${input.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}-${id.slice(0, 6)}`
+    await pool.query<ResultSetHeader>(
+      'INSERT INTO categories (id, name, slug, description, user_id) VALUES (?, ?, ?, ?, ?)',
+      [id, input.name, slug, input.description ?? null, userId]
+    )
+    res.status(201).json({ message: 'Category created successfully!', id, name: input.name, slug })
   } catch (error) { next(error) }
 })
 
-inventoryRouter.post('/products/:id/stock', async (req, res, next) => {
+inventoryRouter.post('/products', upload.array('images', 5), async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const input = productSchema.parse({
+      ...req.body,
+      categoryId: req.body.categoryId || null,
+      description: req.body.description || null,
+    })
+    const userId = req.user?.id
+    if (!userId) throw new AppError('Authentication required', 401)
+
+    const id = randomUUID()
+    const slug = `${input.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}-${id.slice(0, 8)}`
+
+    let finalStock = input.stock
+    let minStock = 0
+
+    if (input.stockStatus === 'STOCK_OUT') {
+      finalStock = 0
+      minStock = 5
+    } else if (input.stockStatus === 'RESTOCK') {
+      minStock = Math.max(finalStock, 5)
+    } else {
+      // 'STOCK' (In Stock)
+      minStock = input.minimumStock && input.minimumStock < finalStock ? input.minimumStock : Math.max(0, finalStock - 1)
+    }
+
+    await pool.query<ResultSetHeader>(
+      `INSERT INTO products (id, name, slug, sku, description, price, stock, minimum_stock, category_id, user_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, input.name, slug, `ITEM-${id.slice(0, 8).toUpperCase()}`, input.description ?? null, input.price, finalStock, minStock, input.categoryId ?? null, userId]
+    )
+
+    if (finalStock > 0) {
+      await pool.query(
+        'INSERT INTO stock_movements (id, product_id, movement_type, quantity, balance_after, note) VALUES (UUID(), ?, ?, ?, ?, ?)',
+        [id, 'IN', finalStock, finalStock, 'Initial stock entry']
+      )
+    }
+
+    const files = (req.files as Express.Multer.File[] | undefined) ?? []
+    const validFiles = files.filter((file) => file && file.filename && file.size > 0)
+    const images = validFiles.map((file) => `/uploads/products/${file.filename}`)
+    if (images.length > 0) {
+      await Promise.all(images.map((imageUrl) => pool.query('INSERT INTO product_images (id, image_url, product_id) VALUES (UUID(), ?, ?)', [imageUrl, id])))
+    }
+
+    res.status(201).json({ message: 'Product added successfully!', id, images })
+  } catch (error) { next(error) }
+})
+
+inventoryRouter.patch('/products/:id', async (req: AuthenticatedRequest, res, next) => {
+  try {
+    const input = updateProductSchema.parse(req.body)
+    const userId = req.user?.id
+    if (!userId) throw new AppError('Authentication required', 401)
+
+    const [[existing]] = await pool.query<RowDataPacket[]>('SELECT * FROM products WHERE id = ? AND user_id = ?', [req.params.id, userId])
+    if (!existing) throw new AppError('Product not found', 404)
+
+    let newStock = input.stock !== undefined ? input.stock : existing.stock
+    let newMinStock = input.minimumStock !== undefined ? input.minimumStock : existing.minimum_stock
+
+    if (input.stockStatus === 'STOCK_OUT') {
+      newStock = 0
+      newMinStock = 5
+    } else if (input.stockStatus === 'RESTOCK') {
+      newMinStock = Math.max(newStock, 5)
+    } else if (input.stockStatus === 'STOCK') {
+      if (newStock <= 0) newStock = 10
+      newMinStock = Math.max(0, newStock - 1)
+    }
+
+    await pool.query(
+      `UPDATE products SET
+         name = COALESCE(?, name),
+         description = COALESCE(?, description),
+         price = COALESCE(?, price),
+         stock = ?,
+         minimum_stock = ?,
+         category_id = ?
+       WHERE id = ? AND user_id = ?`,
+      [
+        input.name ?? null,
+        input.description ?? null,
+        input.price ?? null,
+        newStock,
+        newMinStock,
+        input.categoryId !== undefined ? input.categoryId : existing.category_id,
+        req.params.id,
+        userId,
+      ]
+    )
+
+    res.json({ message: 'Product updated successfully', id: req.params.id, stock: newStock, minimumStock: newMinStock })
+  } catch (error) { next(error) }
+})
+
+inventoryRouter.post('/products/:id/stock', async (req: AuthenticatedRequest, res, next) => {
   const connection = await pool.getConnection()
   try {
     const input = adjustmentSchema.parse(req.body)
+    const userId = req.user?.id
     await connection.beginTransaction()
-    const [[product]] = await connection.query<(RowDataPacket & { stock: number })[]>('SELECT stock FROM products WHERE id = ? FOR UPDATE', [req.params.id])
+    const [[product]] = await connection.query<(RowDataPacket & { stock: number })[]>('SELECT stock FROM products WHERE id = ? AND (user_id = ? OR user_id IS NULL) FOR UPDATE', [req.params.id, userId])
     if (!product) throw new AppError('Product not found', 404)
     const change = input.type === 'OUT' ? -input.quantity : input.quantity
     if (product.stock + change < 0) throw new AppError('Stock cannot go below zero', 422)
@@ -88,9 +232,10 @@ inventoryRouter.post('/products/:id/stock', async (req, res, next) => {
   } catch (error) { await connection.rollback(); next(error) } finally { connection.release() }
 })
 
-inventoryRouter.post('/products/:id/images', upload.array('images', 5), async (req, res, next) => {
+inventoryRouter.post('/products/:id/images', upload.array('images', 5), async (req: AuthenticatedRequest, res, next) => {
   try {
-    const [[product]] = await pool.query<RowDataPacket[]>('SELECT id FROM products WHERE id = ?', [req.params.id])
+    const userId = req.user?.id
+    const [[product]] = await pool.query<RowDataPacket[]>('SELECT id FROM products WHERE id = ? AND (user_id = ? OR user_id IS NULL)', [req.params.id, userId])
     if (!product) throw new AppError('Product not found', 404)
     const files = req.files as Express.Multer.File[]
     if (!files?.length) throw new AppError('Choose at least one image', 400)
@@ -99,9 +244,10 @@ inventoryRouter.post('/products/:id/images', upload.array('images', 5), async (r
   } catch (error) { next(error) }
 })
 
-inventoryRouter.delete('/products/:id', async (req, res, next) => {
+inventoryRouter.delete('/products/:id', async (req: AuthenticatedRequest, res, next) => {
   try {
-    const [result] = await pool.query<ResultSetHeader>('DELETE FROM products WHERE id = ?', [req.params.id])
+    const userId = req.user?.id
+    const [result] = await pool.query<ResultSetHeader>('DELETE FROM products WHERE id = ? AND (user_id = ? OR user_id IS NULL)', [req.params.id, userId])
     if (result.affectedRows === 0) throw new AppError('Product not found', 404)
     res.status(204).end()
   } catch (error) { next(error) }

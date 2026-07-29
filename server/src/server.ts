@@ -9,8 +9,8 @@ async function main() {
   await pingDatabase()
 
   const app = createApp()
-  const server = app.listen(env.port, () => {
-    console.log(`Server listening on http://localhost:${env.port}`)
+  const server = app.listen(env.port, '0.0.0.0', () => {
+    console.log(`Server listening on http://0.0.0.0:${env.port}`)
   })
 
   const shutdown = async () => {
