@@ -1,9 +1,35 @@
-import mysql from 'mysql2/promise'
-import { env } from '../../config/env.js'
-import { pool } from './mysql.js'
-import type { RowDataPacket } from 'mysql2'
+import { pool } from './postgres.js'
 
 export async function initializeDatabase() {
+  // Create function for updating timestamps
+  await pool.query(`
+    CREATE OR REPLACE FUNCTION update_updated_at_column()
+    RETURNS TRIGGER AS $$
+    BEGIN
+      NEW.updated_at = CURRENT_TIMESTAMP;
+      RETURN NEW;
+    END;
+    $$ language 'plpgsql';
+  `)
+
+  // Helper to add trigger if it doesn't exist
+  const addTrigger = async (tableName: string) => {
+    await pool.query(`
+      DO $$
+      BEGIN
+        IF NOT EXISTS (
+          SELECT 1 FROM pg_trigger 
+          WHERE tgname = 'update_${tableName}_updated_at'
+        ) THEN
+          CREATE TRIGGER update_${tableName}_updated_at
+          BEFORE UPDATE ON ${tableName}
+          FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+        END IF;
+      END
+      $$;
+    `)
+  }
+
   await pool.query(`
     CREATE TABLE IF NOT EXISTS categories (
       id CHAR(36) PRIMARY KEY,
@@ -11,9 +37,10 @@ export async function initializeDatabase() {
       slug VARCHAR(120) NOT NULL UNIQUE,
       description TEXT NULL,
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-    ) ENGINE=InnoDB
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
   `)
+  await addTrigger('categories')
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS brands (
@@ -22,9 +49,10 @@ export async function initializeDatabase() {
       logo VARCHAR(500) NULL,
       country VARCHAR(100) NULL,
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-    ) ENGINE=InnoDB
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
   `)
+  await addTrigger('brands')
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS products (
@@ -40,40 +68,34 @@ export async function initializeDatabase() {
       minimum_stock INT NOT NULL DEFAULT 5,
       weight DECIMAL(8,2) NULL,
       is_active BOOLEAN NOT NULL DEFAULT TRUE,
-      category_id CHAR(36) NULL,
-      brand_id CHAR(36) NULL,
+      category_id CHAR(36) NULL REFERENCES categories(id) ON DELETE SET NULL,
+      brand_id CHAR(36) NULL REFERENCES brands(id) ON DELETE SET NULL,
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-      CONSTRAINT fk_products_category FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL,
-      CONSTRAINT fk_products_brand FOREIGN KEY (brand_id) REFERENCES brands(id) ON DELETE SET NULL
-    ) ENGINE=InnoDB
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
   `)
+  await addTrigger('products')
+
   await pool.query(`
     CREATE TABLE IF NOT EXISTS product_images (
       id CHAR(36) PRIMARY KEY,
-      image_url LONGTEXT NOT NULL,
+      image_url TEXT NOT NULL,
       public_id VARCHAR(255) NULL,
-      product_id CHAR(36) NOT NULL,
-      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      CONSTRAINT fk_images_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
-    ) ENGINE=InnoDB
+      product_id CHAR(36) NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
   `)
-  try {
-    await pool.query(`ALTER TABLE product_images MODIFY COLUMN image_url LONGTEXT NOT NULL`)
-  } catch (err) {
-    // Column already LONGTEXT
-  }
+
   await pool.query(`
     CREATE TABLE IF NOT EXISTS stock_movements (
       id CHAR(36) PRIMARY KEY,
-      product_id CHAR(36) NOT NULL,
-      movement_type ENUM('IN', 'OUT', 'ADJUSTMENT') NOT NULL,
+      product_id CHAR(36) NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+      movement_type VARCHAR(20) NOT NULL CHECK (movement_type IN ('IN', 'OUT', 'ADJUSTMENT')),
       quantity INT NOT NULL,
       balance_after INT NULL,
       note TEXT NULL,
-      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      CONSTRAINT fk_movements_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
-    ) ENGINE=InnoDB
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
   `)
 
   await pool.query(`
@@ -83,46 +105,46 @@ export async function initializeDatabase() {
       email VARCHAR(255) NOT NULL UNIQUE,
       password VARCHAR(255) NOT NULL,
       refresh_token_hash VARCHAR(255) NULL,
-      role ENUM('ADMIN', 'STAFF') NOT NULL DEFAULT 'ADMIN',
+      role VARCHAR(10) NOT NULL DEFAULT 'ADMIN' CHECK (role IN ('ADMIN', 'STAFF')),
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-    ) ENGINE=InnoDB
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
   `)
+  await addTrigger('users')
 
-  const [refreshTokenColumn] = await pool.query<RowDataPacket[]>('SHOW COLUMNS FROM users LIKE \'refresh_token_hash\'')
-  if (refreshTokenColumn.length === 0) {
-    await pool.query('ALTER TABLE users ADD COLUMN refresh_token_hash VARCHAR(255) NULL AFTER password')
+  const checkColumn = async (table: string, column: string) => {
+    const res = await pool.query(
+      "SELECT column_name FROM information_schema.columns WHERE table_name = $1 AND column_name = $2",
+      [table, column]
+    )
+    return res.rows.length > 0
   }
 
-  const [verifiedCol] = await pool.query<RowDataPacket[]>('SHOW COLUMNS FROM users LIKE \'is_email_verified\'')
-  if (verifiedCol.length === 0) {
-    await pool.query('ALTER TABLE users ADD COLUMN is_email_verified BOOLEAN NOT NULL DEFAULT FALSE AFTER refresh_token_hash')
-    await pool.query('ALTER TABLE users ADD COLUMN verification_code VARCHAR(10) NULL AFTER is_email_verified')
-    await pool.query('ALTER TABLE users ADD COLUMN verification_expires_at TIMESTAMP NULL AFTER verification_code')
+  if (!(await checkColumn('users', 'refresh_token_hash'))) {
+    await pool.query('ALTER TABLE users ADD COLUMN refresh_token_hash VARCHAR(255) NULL')
   }
 
-  const [catUserCol] = await pool.query<RowDataPacket[]>('SHOW COLUMNS FROM categories LIKE \'user_id\'')
-  if (catUserCol.length === 0) {
-    await pool.query('ALTER TABLE categories ADD COLUMN user_id CHAR(36) NULL AFTER description')
+  if (!(await checkColumn('users', 'is_email_verified'))) {
+    await pool.query('ALTER TABLE users ADD COLUMN is_email_verified BOOLEAN NOT NULL DEFAULT FALSE')
+    await pool.query('ALTER TABLE users ADD COLUMN verification_code VARCHAR(10) NULL')
+    await pool.query('ALTER TABLE users ADD COLUMN verification_expires_at TIMESTAMP NULL')
   }
 
-  const [prodUserCol] = await pool.query<RowDataPacket[]>('SHOW COLUMNS FROM products LIKE \'user_id\'')
-  if (prodUserCol.length === 0) {
-    await pool.query('ALTER TABLE products ADD COLUMN user_id CHAR(36) NULL AFTER brand_id')
+  if (!(await checkColumn('categories', 'user_id'))) {
+    await pool.query('ALTER TABLE categories ADD COLUMN user_id CHAR(36) NULL')
   }
 
-  const [prodImgUrlCol] = await pool.query<RowDataPacket[]>('SHOW COLUMNS FROM products LIKE \'image_url\'')
-  if (prodImgUrlCol.length === 0) {
-    await pool.query('ALTER TABLE products ADD COLUMN image_url LONGTEXT NULL AFTER description')
-    await pool.query('ALTER TABLE products ADD COLUMN image_public_id VARCHAR(255) NULL AFTER image_url')
+  if (!(await checkColumn('products', 'user_id'))) {
+    await pool.query('ALTER TABLE products ADD COLUMN user_id CHAR(36) NULL')
   }
 
-  const [balanceColumn] = await pool.query<RowDataPacket[]>('SHOW COLUMNS FROM stock_movements LIKE \'balance_after\'')
-  if (balanceColumn.length === 0) {
-    await pool.query('ALTER TABLE stock_movements ADD COLUMN balance_after INT NULL AFTER quantity')
-  } else if (balanceColumn[0].Null !== 'YES') {
-    await pool.query('ALTER TABLE stock_movements MODIFY COLUMN balance_after INT NULL DEFAULT NULL')
-    await pool.query('UPDATE stock_movements SET balance_after = NULL WHERE balance_after = 0')
+  if (!(await checkColumn('products', 'image_url'))) {
+    await pool.query('ALTER TABLE products ADD COLUMN image_url TEXT NULL')
+    await pool.query('ALTER TABLE products ADD COLUMN image_public_id VARCHAR(255) NULL')
+  }
+
+  if (!(await checkColumn('stock_movements', 'balance_after'))) {
+    await pool.query('ALTER TABLE stock_movements ADD COLUMN balance_after INT NULL')
   }
 
   try {
@@ -132,29 +154,15 @@ export async function initializeDatabase() {
     console.error('Image cleanup migration notice:', err)
   }
 
-  // Create performance indexes if missing
-  const addIndex = async (table: string, idxName: string, sql: string) => {
-    try {
-      const [rows] = await pool.query<RowDataPacket[]>(
-        `SELECT INDEX_NAME FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ?`,
-        [table, idxName]
-      )
-      if (rows.length === 0) {
-        await pool.query(sql)
-      }
-    } catch (e) {
-      // Ignore index creation error
-    }
-  }
-
-  await addIndex('products', 'idx_products_active_user_name', 'CREATE INDEX idx_products_active_user_name ON products (is_active, user_id, name)')
-  await addIndex('products', 'idx_products_category_id', 'CREATE INDEX idx_products_category_id ON products (category_id)')
-  await addIndex('product_images', 'idx_product_images_product_id', 'CREATE INDEX idx_product_images_product_id ON product_images (product_id)')
+  await pool.query('CREATE INDEX IF NOT EXISTS idx_products_active_user_name ON products (is_active, user_id, name)')
+  await pool.query('CREATE INDEX IF NOT EXISTS idx_products_category_id ON products (category_id)')
+  await pool.query('CREATE INDEX IF NOT EXISTS idx_product_images_product_id ON product_images (product_id)')
 
   await pool.query(`
-    INSERT IGNORE INTO categories (id, name, slug, description) VALUES
-      (UUID(), 'Keyrings', 'keyrings', 'Collectible and everyday keyrings'),
-      (UUID(), 'Ornaments', 'ornaments', 'Decorative ornaments and keepsakes'),
-      (UUID(), 'Plush Charms', 'plush-charms', 'Soft toy bag charms and mini plushies')
+    INSERT INTO categories (id, name, slug, description) VALUES
+      (gen_random_uuid()::varchar(36), 'Keyrings', 'keyrings', 'Collectible and everyday keyrings'),
+      (gen_random_uuid()::varchar(36), 'Ornaments', 'ornaments', 'Decorative ornaments and keepsakes'),
+      (gen_random_uuid()::varchar(36), 'Plush Charms', 'plush-charms', 'Soft toy bag charms and mini plushies')
+    ON CONFLICT (name) DO NOTHING
   `)
 }

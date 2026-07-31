@@ -1,7 +1,7 @@
 import 'dotenv/config'
 import { createApp } from './app.js'
 import { env } from './config/env.js'
-import { pingDatabase, pool } from './infrastructure/database/mysql.js'
+import { pingDatabase, pool } from './infrastructure/database/postgres.js'
 import { initializeDatabase } from './infrastructure/database/schema.js'
 
 console.log("Backend version: SMTP Debug v2");
@@ -15,8 +15,18 @@ async function main() {
     await initializeDatabase()
     await pingDatabase()
     console.log('Database connected successfully')
+
+    // Keep the Aiven database awake by pinging it periodically
+    setInterval(async () => {
+      try {
+        await pingDatabase()
+      } catch (err) {
+        console.error('Keep-alive ping failed:', err)
+      }
+    }, 1000 * 60 * 14) // Ping every 14 minutes
   } catch (error) {
     console.error('Database connection error:', error)
+    process.exit(1)
   }
 
   const shutdown = async () => {

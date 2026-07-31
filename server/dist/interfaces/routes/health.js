@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { pool } from '../../infrastructure/database/mysql.js';
+import { pool } from '../../infrastructure/database/postgres.js';
 export const healthRouter = Router();
 healthRouter.get('/', (_req, res) => {
     res.json({ status: 'ok', service: 'starry-wrap-api' });

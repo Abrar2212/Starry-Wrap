@@ -2,19 +2,18 @@ import { Router } from 'express'
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { randomUUID } from 'node:crypto'
-import type { ResultSetHeader, RowDataPacket } from 'mysql2'
 import { z } from 'zod'
-import { pool } from '../../infrastructure/database/mysql.js'
+import { pool } from '../../infrastructure/database/postgres.js'
 import { AppError } from '../../shared/errors/AppError.js'
 import { generateOTPCode, sendVerificationEmail } from '../../shared/services/email-service.js'
 
-type UserRow = RowDataPacket & {
+type UserRow = {
   id: string
   name: string
   email: string
   password: string
   refresh_token_hash: string | null
-  is_email_verified: number
+  is_email_verified: boolean
   verification_code: string | null
   verification_expires_at: Date | null
   role: 'ADMIN' | 'STAFF'
@@ -55,7 +54,7 @@ async function generateAndStoreTokens(userId: string, name: string, email: strin
   const refreshToken = jwt.sign({ id: userId }, JWT_REFRESH_SECRET, { expiresIn: '7d' })
 
   const refreshTokenHash = await bcrypt.hash(refreshToken, 10)
-  await pool.query('UPDATE users SET refresh_token_hash = ? WHERE id = ?', [refreshTokenHash, userId])
+  await pool.query('UPDATE users SET refresh_token_hash = $1 WHERE id = $2', [refreshTokenHash, userId])
 
   res.cookie('refresh_token', refreshToken, COOKIE_OPTIONS)
 
@@ -69,7 +68,7 @@ authRouter.post('/signup', async (req, res, next) => {
     const input = signupSchema.parse(req.body)
     const emailLower = input.email.toLowerCase()
 
-    const [existing] = await pool.query<UserRow[]>('SELECT id, is_email_verified FROM users WHERE email = ?', [emailLower])
+    const { rows: existing } = await pool.query('SELECT id, is_email_verified FROM users WHERE email = $1', [emailLower])
     if (existing.length > 0) {
       if (existing[0].is_email_verified) {
         throw new AppError('An account with this email already exists', 400)
@@ -82,12 +81,12 @@ authRouter.post('/signup', async (req, res, next) => {
 
     if (existing.length > 0) {
       await pool.query(
-        'UPDATE users SET name = ?, password = ?, verification_code = ?, verification_expires_at = DATE_ADD(NOW(), INTERVAL 15 MINUTE) WHERE id = ?',
+        "UPDATE users SET name = $1, password = $2, verification_code = $3, verification_expires_at = NOW() + INTERVAL '15 minute' WHERE id = $4",
         [input.name, hashedPassword, otpCode, id]
       )
     } else {
-      await pool.query<ResultSetHeader>(
-        'INSERT INTO users (id, name, email, password, role, is_email_verified, verification_code, verification_expires_at) VALUES (?, ?, ?, ?, ?, FALSE, ?, DATE_ADD(NOW(), INTERVAL 15 MINUTE))',
+      await pool.query(
+        "INSERT INTO users (id, name, email, password, role, is_email_verified, verification_code, verification_expires_at) VALUES ($1, $2, $3, $4, $5, FALSE, $6, NOW() + INTERVAL '15 minute')",
         [id, input.name, emailLower, hashedPassword, 'ADMIN', otpCode]
       )
     }
@@ -109,8 +108,8 @@ authRouter.post('/verify-email', async (req, res, next) => {
     const input = verifySchema.parse(req.body)
     const emailLower = input.email.toLowerCase()
 
-    const [rows] = await pool.query<UserRow[]>(
-      'SELECT * FROM users WHERE email = ? AND verification_code = ? AND (verification_expires_at IS NULL OR verification_expires_at > NOW())',
+    const { rows } = await pool.query(
+      'SELECT * FROM users WHERE email = $1 AND verification_code = $2 AND (verification_expires_at IS NULL OR verification_expires_at > NOW())',
       [emailLower, input.code]
     )
 
@@ -120,7 +119,7 @@ authRouter.post('/verify-email', async (req, res, next) => {
     }
 
     await pool.query(
-      'UPDATE users SET is_email_verified = TRUE, verification_code = NULL, verification_expires_at = NULL WHERE id = ?',
+      'UPDATE users SET is_email_verified = TRUE, verification_code = NULL, verification_expires_at = NULL WHERE id = $1',
       [userRow.id]
     )
 
@@ -142,7 +141,7 @@ authRouter.post('/resend-code', async (req, res, next) => {
     if (!email) throw new AppError('Email is required', 400)
     const emailLower = String(email).toLowerCase().trim()
 
-    const [rows] = await pool.query<UserRow[]>('SELECT * FROM users WHERE email = ?', [emailLower])
+    const { rows } = await pool.query('SELECT * FROM users WHERE email = $1', [emailLower])
     const userRow = rows[0]
 
     if (!userRow) {
@@ -155,7 +154,7 @@ authRouter.post('/resend-code', async (req, res, next) => {
 
     const otpCode = generateOTPCode()
     await pool.query(
-      'UPDATE users SET verification_code = ?, verification_expires_at = DATE_ADD(NOW(), INTERVAL 15 MINUTE) WHERE id = ?',
+      "UPDATE users SET verification_code = $1, verification_expires_at = NOW() + INTERVAL '15 minute' WHERE id = $2",
       [otpCode, userRow.id]
     )
 
@@ -175,7 +174,7 @@ authRouter.post('/login', async (req, res, next) => {
     const input = loginSchema.parse(req.body)
     const emailLower = input.email.toLowerCase()
 
-    const [rows] = await pool.query<UserRow[]>('SELECT * FROM users WHERE email = ?', [emailLower])
+    const { rows } = await pool.query('SELECT * FROM users WHERE email = $1', [emailLower])
     const userRow = rows[0]
 
     if (!userRow) {
@@ -190,7 +189,7 @@ authRouter.post('/login', async (req, res, next) => {
     if (!userRow.is_email_verified) {
       const otpCode = generateOTPCode()
       await pool.query(
-        'UPDATE users SET verification_code = ?, verification_expires_at = DATE_ADD(NOW(), INTERVAL 15 MINUTE) WHERE id = ?',
+        "UPDATE users SET verification_code = $1, verification_expires_at = NOW() + INTERVAL '15 minute' WHERE id = $2",
         [otpCode, userRow.id]
       )
       void sendVerificationEmail(emailLower, userRow.name, otpCode)
@@ -229,7 +228,7 @@ authRouter.post('/refresh', async (req, res, next) => {
       throw new AppError('Invalid or expired refresh token', 401)
     }
 
-    const [rows] = await pool.query<UserRow[]>('SELECT * FROM users WHERE id = ?', [decoded.id])
+    const { rows } = await pool.query('SELECT * FROM users WHERE id = $1', [decoded.id])
     const userRow = rows[0]
 
     if (!userRow || !userRow.refresh_token_hash) {
@@ -259,7 +258,7 @@ authRouter.post('/logout', async (req, res, next) => {
     if (refreshToken) {
       try {
         const decoded = jwt.verify(refreshToken, JWT_REFRESH_SECRET) as { id: string }
-        await pool.query('UPDATE users SET refresh_token_hash = NULL WHERE id = ?', [decoded.id])
+        await pool.query('UPDATE users SET refresh_token_hash = NULL WHERE id = $1', [decoded.id])
       } catch {
         // Ignore verify errors during logout
       }
@@ -282,7 +281,7 @@ authRouter.get('/me', async (req, res, next) => {
     const token = authHeader.split(' ')[1]
     const decoded = jwt.verify(token, JWT_ACCESS_SECRET) as { id: string; name: string; email: string; role: string; isEmailVerified?: boolean }
 
-    const [rows] = await pool.query<UserRow[]>('SELECT id, name, email, role, is_email_verified FROM users WHERE id = ?', [decoded.id])
+    const { rows } = await pool.query('SELECT id, name, email, role, is_email_verified FROM users WHERE id = $1', [decoded.id])
     const userRow = rows[0]
 
     if (!userRow) {

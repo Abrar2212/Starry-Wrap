@@ -3,9 +3,8 @@ import { randomUUID } from 'node:crypto'
 import { extname, join } from 'node:path'
 import { mkdirSync, readFileSync, existsSync } from 'node:fs'
 import multer from 'multer'
-import type { ResultSetHeader, RowDataPacket } from 'mysql2'
 import { z } from 'zod'
-import { pool } from '../../infrastructure/database/mysql.js'
+import { pool } from '../../infrastructure/database/postgres.js'
 import { AppError } from '../../shared/errors/AppError.js'
 import { env } from '../../config/env.js'
 import { AuthenticatedRequest, requireAuth } from '../middlewares/auth.js'
@@ -13,7 +12,7 @@ import { AuthenticatedRequest, requireAuth } from '../middlewares/auth.js'
 import { uploadToCloudinary, deleteFromCloudinary } from '../../shared/services/cloudinary-service.js'
 import { upload } from '../../shared/services/upload.js'
 
-type ProductRow = RowDataPacket & {
+type ProductRow = {
   id: string; name: string; description: string | null; stock: number
   minimumStock: number; price: string; categoryName: string | null; categoryId: string | null; brandName: string | null
   image_url: string | null; image_public_id: string | null; imageUrls: string | null
@@ -122,17 +121,17 @@ inventoryRouter.get('/products', async (req: AuthenticatedRequest, res, next) =>
     const categoryId = req.query.categoryId || req.query.category || ''
     const stockStatus = req.query.stockStatus || ''
 
-    const whereClauses: string[] = ['p.is_active = TRUE', '(p.user_id = ? OR p.user_id IS NULL)']
+    const whereClauses: string[] = ['p.is_active = TRUE', '(p.user_id = $1 OR p.user_id IS NULL)']
     const params: any[] = [userId]
 
     if (search) {
-      whereClauses.push('(p.name LIKE ? OR c.name LIKE ?)')
+      whereClauses.push(`(p.name ILIKE $${params.length + 1} OR c.name ILIKE $${params.length + 2})`)
       const searchPattern = `%${String(search).trim()}%`
       params.push(searchPattern, searchPattern)
     }
 
     if (categoryId) {
-      whereClauses.push('p.category_id = ?')
+      whereClauses.push(`p.category_id = $${params.length + 1}`)
       params.push(categoryId)
     }
 
@@ -146,22 +145,25 @@ inventoryRouter.get('/products', async (req: AuthenticatedRequest, res, next) =>
 
     const whereSql = whereClauses.join(' AND ')
 
-    const [[countRow]] = await pool.query<RowDataPacket[]>(
+    const { rows: countRows } = await pool.query(
       `SELECT COUNT(*) AS total FROM products p LEFT JOIN categories c ON c.id = p.category_id WHERE ${whereSql}`,
       params
     )
-    const total = Number(countRow?.total || 0)
+    const total = Number(countRows[0]?.total || 0)
 
-    const [products] = await pool.query<RowDataPacket[]>(
-      `SELECT p.id, p.name, p.price, p.stock, p.minimum_stock AS minimumStock,
+    const limitIdx = params.length + 1
+    const offsetIdx = params.length + 2
+
+    const { rows: products } = await pool.query(
+      `SELECT p.id, p.name, p.price, p.stock, p.minimum_stock AS "minimumStock",
               p.image_url,
               (SELECT pi.image_url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.created_at ASC LIMIT 1) AS fallback_image_url,
-              p.category_id AS categoryId, c.name AS categoryName
+              p.category_id AS "categoryId", c.name AS "categoryName"
        FROM products p
        LEFT JOIN categories c ON c.id = p.category_id
        WHERE ${whereSql}
        ORDER BY p.name ASC
-       LIMIT ? OFFSET ?`,
+       LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
       [...params, limit, offset]
     )
 
@@ -196,22 +198,23 @@ inventoryRouter.get('/products', async (req: AuthenticatedRequest, res, next) =>
 inventoryRouter.get('/products/:id', async (req: AuthenticatedRequest, res, next) => {
   try {
     const userId = req.user?.id
-    const [[product]] = await pool.query<RowDataPacket[]>(
+    const { rows } = await pool.query(
       `SELECT p.id, p.name, p.description, p.sku, p.barcode, p.price, p.cost_price, p.stock,
-              p.minimum_stock AS minimumStock, p.is_active, p.image_url, p.image_public_id,
-              p.category_id AS categoryId, c.name AS categoryName, p.brand_id AS brandId, b.name AS brandName,
+              p.minimum_stock AS "minimumStock", p.is_active, p.image_url, p.image_public_id,
+              p.category_id AS "categoryId", c.name AS "categoryName", p.brand_id AS "brandId", b.name AS "brandName",
               p.created_at, p.updated_at
        FROM products p
        LEFT JOIN categories c ON c.id = p.category_id
        LEFT JOIN brands b ON b.id = p.brand_id
-       WHERE p.id = ? AND (p.user_id = ? OR p.user_id IS NULL)`,
+       WHERE p.id = $1 AND (p.user_id = $2 OR p.user_id IS NULL)`,
       [req.params.id, userId]
     )
+    const product = rows[0]
 
     if (!product) throw new AppError('Product not found', 404)
 
-    const [imageRows] = await pool.query<RowDataPacket[]>(
-      'SELECT image_url FROM product_images WHERE product_id = ? ORDER BY created_at ASC',
+    const { rows: imageRows } = await pool.query(
+      'SELECT image_url FROM product_images WHERE product_id = $1 ORDER BY created_at ASC',
       [req.params.id]
     )
 
@@ -238,7 +241,7 @@ inventoryRouter.get('/products/:id', async (req: AuthenticatedRequest, res, next
 inventoryRouter.get('/categories', async (req: AuthenticatedRequest, res, next) => {
   try {
     const userId = req.user?.id
-    const [rows] = await pool.query<RowDataPacket[]>('SELECT id, name, slug, description FROM categories WHERE user_id = ? ORDER BY name', [userId])
+    const { rows } = await pool.query('SELECT id, name, slug, description FROM categories WHERE user_id = $1 ORDER BY name', [userId])
     res.json(rows)
   } catch (error) { next(error) }
 })
@@ -248,15 +251,15 @@ inventoryRouter.post('/categories', async (req: AuthenticatedRequest, res, next)
     const input = categorySchema.parse(req.body)
     const userId = req.user?.id
 
-    const [existing] = await pool.query<RowDataPacket[]>('SELECT id, name, slug FROM categories WHERE LOWER(name) = LOWER(?) AND user_id = ?', [input.name, userId])
+    const { rows: existing } = await pool.query('SELECT id, name, slug FROM categories WHERE LOWER(name) = LOWER($1) AND user_id = $2', [input.name, userId])
     if (existing.length > 0) {
       return res.status(200).json({ message: 'Category already exists', id: existing[0].id, name: existing[0].name, slug: existing[0].slug })
     }
 
     const id = randomUUID()
     const slug = input.slug || `${input.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}-${id.slice(0, 6)}`
-    await pool.query<ResultSetHeader>(
-      'INSERT INTO categories (id, name, slug, description, user_id) VALUES (?, ?, ?, ?, ?)',
+    await pool.query(
+      'INSERT INTO categories (id, name, slug, description, user_id) VALUES ($1, $2, $3, $4, $5)',
       [id, input.name, slug, input.description ?? null, userId]
     )
     res.status(201).json({ message: 'Category created successfully!', id, name: input.name, slug })
@@ -295,21 +298,21 @@ inventoryRouter.post('/products', upload.array('images', 10), async (req: Authen
     const primaryUrl = primary ? primary.url : null
     const primaryPublicId = primary ? primary.publicId : null
 
-    await pool.query<ResultSetHeader>(
+    await pool.query(
       `INSERT INTO products (id, name, slug, sku, description, price, stock, minimum_stock, category_id, user_id, image_url, image_public_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
       [id, input.name, slug, `ITEM-${id.slice(0, 8).toUpperCase()}`, input.description ?? null, input.price, finalStock, minStock, input.categoryId ?? null, userId, primaryUrl, primaryPublicId]
     )
 
     if (finalStock > 0) {
       await pool.query(
-        'INSERT INTO stock_movements (id, product_id, movement_type, quantity, balance_after, note) VALUES (UUID(), ?, ?, ?, ?, ?)',
+        'INSERT INTO stock_movements (id, product_id, movement_type, quantity, balance_after, note) VALUES (gen_random_uuid()::varchar(36), $1, $2, $3, $4, $5)',
         [id, 'IN', finalStock, finalStock, 'Initial stock entry']
       )
     }
 
     if (uploadedImages.length > 0) {
-      await Promise.all(uploadedImages.map((img) => pool.query('INSERT INTO product_images (id, image_url, public_id, product_id) VALUES (UUID(), ?, ?, ?)', [img.url, img.publicId || null, id])))
+      await Promise.all(uploadedImages.map((img) => pool.query('INSERT INTO product_images (id, image_url, public_id, product_id) VALUES (gen_random_uuid()::varchar(36), $1, $2, $3)', [img.url, img.publicId || null, id])))
     }
 
     res.status(201).json({ message: 'Product added successfully!', id, image_url: primaryUrl, image_public_id: primaryPublicId, images: uploadedImages.map((i) => i.url) })
@@ -322,7 +325,8 @@ inventoryRouter.patch('/products/:id', async (req: AuthenticatedRequest, res, ne
     const userId = req.user?.id
     if (!userId) throw new AppError('Authentication required', 401)
 
-    const [[existing]] = await pool.query<RowDataPacket[]>('SELECT * FROM products WHERE id = ? AND user_id = ?', [req.params.id, userId])
+    const { rows: existingRows } = await pool.query('SELECT * FROM products WHERE id = $1 AND user_id = $2', [req.params.id, userId])
+    const existing = existingRows[0]
     if (!existing) throw new AppError('Product not found', 404)
 
     let newStock = input.stock !== undefined ? input.stock : existing.stock
@@ -340,13 +344,13 @@ inventoryRouter.patch('/products/:id', async (req: AuthenticatedRequest, res, ne
 
     await pool.query(
       `UPDATE products SET
-         name = COALESCE(?, name),
-         description = COALESCE(?, description),
-         price = COALESCE(?, price),
-         stock = ?,
-         minimum_stock = ?,
-         category_id = ?
-       WHERE id = ? AND user_id = ?`,
+         name = COALESCE($1, name),
+         description = COALESCE($2, description),
+         price = COALESCE($3, price),
+         stock = $4,
+         minimum_stock = $5,
+         category_id = $6
+       WHERE id = $7 AND user_id = $8`,
       [
         input.name ?? null,
         input.description ?? null,
@@ -364,21 +368,22 @@ inventoryRouter.patch('/products/:id', async (req: AuthenticatedRequest, res, ne
 })
 
 inventoryRouter.post('/products/:id/stock', async (req: AuthenticatedRequest, res, next) => {
-  const connection = await pool.getConnection()
+  const client = await pool.connect()
   try {
     const input = adjustmentSchema.parse(req.body)
     const userId = req.user?.id
-    await connection.beginTransaction()
-    const [[product]] = await connection.query<(RowDataPacket & { stock: number })[]>('SELECT stock FROM products WHERE id = ? AND (user_id = ? OR user_id IS NULL) FOR UPDATE', [req.params.id, userId])
+    await client.query('BEGIN')
+    const { rows } = await client.query('SELECT stock FROM products WHERE id = $1 AND (user_id = $2 OR user_id IS NULL) FOR UPDATE', [req.params.id, userId])
+    const product = rows[0]
     if (!product) throw new AppError('Product not found', 404)
     const change = input.type === 'OUT' ? -input.quantity : input.quantity
     if (product.stock + change < 0) throw new AppError('Stock cannot go below zero', 422)
-    await connection.query('UPDATE products SET stock = stock + ? WHERE id = ?', [change, req.params.id])
+    await client.query('UPDATE products SET stock = stock + $1 WHERE id = $2', [change, req.params.id])
     const balanceAfter = product.stock + change
-    await connection.query('INSERT INTO stock_movements (id, product_id, movement_type, quantity, balance_after, note) VALUES (UUID(), ?, ?, ?, ?, ?)', [req.params.id, input.type, change, balanceAfter, input.note ?? null])
-    await connection.commit()
+    await client.query('INSERT INTO stock_movements (id, product_id, movement_type, quantity, balance_after, note) VALUES (gen_random_uuid()::varchar(36), $1, $2, $3, $4, $5)', [req.params.id, input.type, change, balanceAfter, input.note ?? null])
+    await client.query('COMMIT')
     res.json({ message: 'Stock updated', stock: balanceAfter })
-  } catch (error) { await connection.rollback(); next(error) } finally { connection.release() }
+  } catch (error) { await client.query('ROLLBACK'); next(error) } finally { client.release() }
 })
 
 inventoryRouter.post('/upload', upload.single('image'), async (req: AuthenticatedRequest, res, next) => {
@@ -397,7 +402,8 @@ inventoryRouter.post('/upload', upload.single('image'), async (req: Authenticate
 inventoryRouter.post('/products/:id/images', upload.array('images', 10), async (req: AuthenticatedRequest, res, next) => {
   try {
     const userId = req.user?.id
-    const [[product]] = await pool.query<RowDataPacket[]>('SELECT id, image_url FROM products WHERE id = ? AND (user_id = ? OR user_id IS NULL)', [req.params.id, userId])
+    const { rows: productRows } = await pool.query('SELECT id, image_url FROM products WHERE id = $1 AND (user_id = $2 OR user_id IS NULL)', [req.params.id, userId])
+    const product = productRows[0]
     if (!product) throw new AppError('Product not found', 404)
     const files = req.files as Express.Multer.File[]
     if (!files?.length) throw new AppError('Choose at least one image', 400)
@@ -406,9 +412,9 @@ inventoryRouter.post('/products/:id/images', upload.array('images', 10), async (
     if (uploadedImages.length > 0) {
       const primary = uploadedImages[0]
       if (!product.image_url || !isValidImageUrl(product.image_url)) {
-        await pool.query('UPDATE products SET image_url = ?, image_public_id = ? WHERE id = ?', [primary.url, primary.publicId || null, req.params.id])
+        await pool.query('UPDATE products SET image_url = $1, image_public_id = $2 WHERE id = $3', [primary.url, primary.publicId || null, req.params.id])
       }
-      await Promise.all(uploadedImages.map((img) => pool.query('INSERT INTO product_images (id, image_url, public_id, product_id) VALUES (UUID(), ?, ?, ?)', [img.url, img.publicId || null, req.params.id])))
+      await Promise.all(uploadedImages.map((img) => pool.query('INSERT INTO product_images (id, image_url, public_id, product_id) VALUES (gen_random_uuid()::varchar(36), $1, $2, $3)', [img.url, img.publicId || null, req.params.id])))
     }
     res.status(201).json({ message: 'Photos uploaded', images: uploadedImages.map((i) => i.url) })
   } catch (error) { next(error) }
@@ -421,21 +427,24 @@ inventoryRouter.delete('/products/:id/images', async (req: AuthenticatedRequest,
     if (!imageUrl) throw new AppError('Image URL required', 400)
     const cleanUrl = String(imageUrl).trim()
 
-    const [[imgRow]] = await pool.query<RowDataPacket[]>(
-      'SELECT public_id FROM product_images WHERE product_id = ? AND (image_url = ? OR image_url LIKE ?)',
+    const { rows: imgRows } = await pool.query(
+      'SELECT public_id FROM product_images WHERE product_id = $1 AND (image_url = $2 OR image_url LIKE $3)',
       [req.params.id, cleanUrl, `%${cleanUrl}%`]
     )
+    const imgRow = imgRows[0]
     if (imgRow?.public_id) {
       void deleteFromCloudinary(imgRow.public_id).catch((err) => console.error('Background destroy error:', err))
     }
 
-    await pool.query('DELETE FROM product_images WHERE product_id = ? AND (image_url = ? OR image_url LIKE ?)', [req.params.id, cleanUrl, `%${cleanUrl}%`])
+    await pool.query('DELETE FROM product_images WHERE product_id = $1 AND (image_url = $2 OR image_url LIKE $3)', [req.params.id, cleanUrl, `%${cleanUrl}%`])
 
-    const [[prod]] = await pool.query<RowDataPacket[]>('SELECT image_url FROM products WHERE id = ? AND (user_id = ? OR user_id IS NULL)', [req.params.id, userId])
+    const { rows: prodRows } = await pool.query('SELECT image_url FROM products WHERE id = $1 AND (user_id = $2 OR user_id IS NULL)', [req.params.id, userId])
+    const prod = prodRows[0]
     if (prod?.image_url === cleanUrl || !isValidImageUrl(prod?.image_url)) {
-      const [[nextImg]] = await pool.query<RowDataPacket[]>('SELECT image_url, public_id FROM product_images WHERE product_id = ? ORDER BY created_at ASC LIMIT 1', [req.params.id])
+      const { rows: nextImgRows } = await pool.query('SELECT image_url, public_id FROM product_images WHERE product_id = $1 ORDER BY created_at ASC LIMIT 1', [req.params.id])
+      const nextImg = nextImgRows[0]
       await pool.query(
-        'UPDATE products SET image_url = ?, image_public_id = ? WHERE id = ?',
+        'UPDATE products SET image_url = $1, image_public_id = $2 WHERE id = $3',
         [nextImg?.image_url || null, nextImg?.public_id || null, req.params.id]
       )
     }
@@ -447,16 +456,17 @@ inventoryRouter.delete('/products/:id/images', async (req: AuthenticatedRequest,
 inventoryRouter.delete('/products/:id', async (req: AuthenticatedRequest, res, next) => {
   try {
     const userId = req.user?.id
-    const [[prod]] = await pool.query<RowDataPacket[]>('SELECT image_public_id FROM products WHERE id = ? AND (user_id = ? OR user_id IS NULL)', [req.params.id, userId])
+    const { rows: prodRows } = await pool.query('SELECT image_public_id FROM products WHERE id = $1 AND (user_id = $2 OR user_id IS NULL)', [req.params.id, userId])
+    const prod = prodRows[0]
     if (prod?.image_public_id) {
       await deleteFromCloudinary(prod.image_public_id)
     }
-    const [images] = await pool.query<RowDataPacket[]>('SELECT public_id FROM product_images WHERE product_id = ? AND public_id IS NOT NULL', [req.params.id])
+    const { rows: images } = await pool.query('SELECT public_id FROM product_images WHERE product_id = $1 AND public_id IS NOT NULL', [req.params.id])
     if (images.length > 0) {
       await Promise.all(images.map((img) => img.public_id && deleteFromCloudinary(img.public_id)))
     }
-    const [result] = await pool.query<ResultSetHeader>('DELETE FROM products WHERE id = ? AND (user_id = ? OR user_id IS NULL)', [req.params.id, userId])
-    if (result.affectedRows === 0) throw new AppError('Product not found', 404)
+    const result = await pool.query('DELETE FROM products WHERE id = $1 AND (user_id = $2 OR user_id IS NULL)', [req.params.id, userId])
+    if (result.rowCount === 0) throw new AppError('Product not found', 404)
     res.status(204).end()
   } catch (error) { next(error) }
 })
