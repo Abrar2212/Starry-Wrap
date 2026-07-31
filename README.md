@@ -26,7 +26,7 @@
 ### Backend (Server)
 - **Runtime**: Node.js
 - **Framework**: Express.js with TypeScript
-- **Database**: MySQL (Hosted on Aiven) with `mysql2` connection pooling
+- **Database**: PostgreSQL with `pg` connection pooling
 - **Media Storage**: Cloudinary (integrated via `multer` memory storage for direct streaming)
 - **Email Delivery**: Brevo (formerly Sendinblue) v3 Transactional REST API
 - **Security**: JWT (`jsonwebtoken`), `bcrypt`, CORS, HTTP-Only Cookies
@@ -54,7 +54,7 @@ starry-wrap/
 │   └── src/
 │       ├── config/             # Environment variables and configuration (env.ts)
 │       ├── domain/             # Core business entities and rules
-│       ├── infrastructure/     # External integrations (MySQL schemas, connection pools)
+│       ├── infrastructure/     # External integrations (PostgreSQL schemas, connection pools)
 │       ├── interfaces/         # Express routes (auth, inventory, dashboard), middlewares
 │       ├── shared/             # Shared utilities (AppError, Cloudinary service, Brevo email)
 │       ├── app.ts              # Express application configuration (cors, json, compression)
@@ -73,7 +73,7 @@ The server follows a **Domain-Driven Design (DDD)** inspired layered architectur
 
 ### Prerequisites
 - Node.js (v18+)
-- MySQL Database
+- PostgreSQL Database
 - Cloudinary Account
 - Brevo Account
 
@@ -97,10 +97,10 @@ CLIENT_URL=http://localhost:5173
 JWT_ACCESS_SECRET=your_super_secret_jwt_key
 JWT_REFRESH_SECRET=your_super_secret_refresh_key
 
-# MySQL Database
-DB_HOST=your_mysql_host
-DB_PORT=3306
-DB_USER=root
+# PostgreSQL Database
+DB_HOST=your_postgres_host
+DB_PORT=5432
+DB_USER=postgres
 DB_PASSWORD=your_password
 DB_NAME=starry_wrap
 
@@ -129,4 +129,4 @@ npm run dev
 ## 🌐 Production Deployment
 - **Frontend**: Built as static HTML/CSS/JS via Vite (`npm run build`) and served via a static site host (e.g., Render, Vercel, Netlify).
 - **Backend**: Compiled to JavaScript (`tsc`) and deployed as a Node.js web service on Render.
-- **Database**: Managed Aiven MySQL instance.
+- **Database**: PostgreSQL instance.
