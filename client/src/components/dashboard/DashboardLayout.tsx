@@ -21,6 +21,7 @@ export function DashboardLayout() {
   const [categories, setCategories] = useState<Category[]>([])
   const [selectedId, setSelectedId] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('')
+  const [activeHash, setActiveHash] = useState('#dashboard')
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null)
 
   const showToast = useCallback((message: string, type: 'success' | 'error' = 'success') => {
@@ -216,6 +217,16 @@ export function DashboardLayout() {
       <AppHeader
         navigation={topNavigation}
         user={user}
+        activeHash={activeHash}
+        onNavigate={(hash) => {
+          setActiveHash(hash)
+          if (hash === '#add-category') {
+            setActiveHash('#dashboard')
+            setTimeout(() => {
+              document.getElementById('add-category')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            }, 100)
+          }
+        }}
         onOpenAuth={handleOpenAuth}
         onLogout={handleLogout}
       />
@@ -278,56 +289,67 @@ export function DashboardLayout() {
           ) : (
             /* Protected Dashboard Content */
             <>
-              <div className="dashboard-breadcrumbs" aria-label="Breadcrumb">
-                <span>Inventory</span>
-                <span>Toys &amp; gifts</span>
-                <strong>{selectedProduct?.name ?? 'New inventory'}</strong>
-              </div>
-              <div className="dashboard-grid">
-                <div className="dashboard-grid__span-8">
-                  <ProductOverview product={selectedProduct} onImagesUpdated={() => refreshSelectedProduct()} />
+              {activeHash === '#all-products' ? (
+                <div className="dashboard-grid">
+                  <div className="dashboard-grid__span-12">
+                    <AllProductsTable
+                      products={products}
+                      categories={categories}
+                      onSelect={(id) => {
+                        setSelectedId(id)
+                        refreshSelectedProduct(id)
+                        setActiveHash('#dashboard')
+                      }}
+                      selectedCategory={selectedCategory}
+                      onCategoryChange={setSelectedCategory}
+                      onInventoryUpdated={() => refreshSelectedProduct()}
+                      onShowToast={showToast}
+                    />
+                  </div>
                 </div>
-                <div className="dashboard-grid__span-4">
-                  <PricingCard
-                    product={selectedProduct}
-                    products={products}
-                    onSelectProduct={setSelectedId}
-                    onInventoryUpdated={() => refreshSelectedProduct()}
-                  />
-                </div>
-                <div className="dashboard-grid__span-12">
-                  <CategoryPanels
-                    products={products}
-                    categories={categories}
-                    onProductAdded={(id) => {
-                      setSelectedId(id)
-                      refreshSelectedProduct(id)
-                    }}
-                    onSelectCategory={setSelectedCategory}
-                  />
-                </div>
-                <div className="dashboard-grid__span-12">
-                  <MetricsGrid metrics={metrics} />
-                </div>
-                <div className="dashboard-grid__span-12">
-                  <AddCategoryPanel
-                    categories={categories}
-                    onCategoryAdded={() => refreshSelectedProduct()}
-                    onSelectCategory={setSelectedCategory}
-                  />
-                </div>
-                <div className="dashboard-grid__span-12">
-                  <AllProductsTable
-                    products={products}
-                    categories={categories}
-                    onSelect={setSelectedId}
-                    selectedCategory={selectedCategory}
-                    onCategoryChange={setSelectedCategory}
-                    onInventoryUpdated={() => refreshSelectedProduct()}
-                    onShowToast={showToast}
-                  />
-                </div>
-              </div>
+              ) : (
+                <>
+                  <div className="dashboard-breadcrumbs" aria-label="Breadcrumb">
+                    <span>Inventory</span>
+                    <span>Toys &amp; gifts</span>
+                    <strong>{selectedProduct?.name ?? 'New inventory'}</strong>
+                  </div>
+                  <div className="dashboard-grid">
+                    <div className="dashboard-grid__span-8">
+                      <ProductOverview product={selectedProduct} onImagesUpdated={() => refreshSelectedProduct()} />
+                    </div>
+                    <div className="dashboard-grid__span-4">
+                      <PricingCard
+                        product={selectedProduct}
+                        products={products}
+                        onSelectProduct={setSelectedId}
+                        onInventoryUpdated={() => refreshSelectedProduct()}
+                      />
+                    </div>
+                    <div className="dashboard-grid__span-12">
+                      <CategoryPanels
+                        products={products}
+                        categories={categories}
+                        onProductAdded={(id) => {
+                          setSelectedId(id)
+                          refreshSelectedProduct(id)
+                        }}
+                        onSelectCategory={setSelectedCategory}
+                      />
+                    </div>
+                    <div className="dashboard-grid__span-12">
+                      <MetricsGrid metrics={metrics} />
+                    </div>
+                    <div className="dashboard-grid__span-12" id="add-category">
+                      <AddCategoryPanel
+                        categories={categories}
+                        onCategoryAdded={() => refreshSelectedProduct()}
+                        onSelectCategory={setSelectedCategory}
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
             </>
           )}
         </div>

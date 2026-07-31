@@ -1,8 +1,8 @@
 import type { Metric, NavigationItem, Tag, Transaction } from './types'
 
 export const topNavigation: NavigationItem[] = [
-  { label: 'Inventory', href: '#inventory', active: true },
-  { label: 'Add Product', href: '#categories' },
+  { label: 'Dashboard', href: '#dashboard', active: true },
+  { label: 'All Products', href: '#all-products' },
   { label: 'Add Category', href: '#add-category' },
 ]
 

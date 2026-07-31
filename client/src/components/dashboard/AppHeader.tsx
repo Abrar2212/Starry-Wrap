@@ -1,27 +1,20 @@
-import { useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faUser } from '@fortawesome/free-solid-svg-icons'
 import type { AuthUser, NavigationItem } from './types'
-
 type AppHeaderProps = {
   navigation: NavigationItem[]
   user: AuthUser | null
+  activeHash: string
+  onNavigate: (href: string) => void
   onOpenAuth: (mode?: 'login' | 'signup') => void
   onLogout: () => void
 }
 
-export function AppHeader({ navigation, user, onOpenAuth, onLogout }: AppHeaderProps) {
-  const [activeHash, setActiveHash] = useState('#inventory')
-
+export function AppHeader({ navigation, user, activeHash, onNavigate, onOpenAuth, onLogout }: AppHeaderProps) {
   const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     if (href.startsWith('#')) {
       e.preventDefault()
-      setActiveHash(href)
-      const targetId = href.replace('#', '')
-      const el = document.getElementById(targetId)
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      }
+      onNavigate(href)
     }
   }
 
