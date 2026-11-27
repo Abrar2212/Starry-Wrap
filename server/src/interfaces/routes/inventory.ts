@@ -315,7 +315,15 @@ inventoryRouter.post('/products', upload.array('images', 10), async (req: Authen
       await Promise.all(uploadedImages.map((img) => pool.query('INSERT INTO product_images (id, image_url, public_id, product_id) VALUES (gen_random_uuid()::varchar(36), $1, $2, $3)', [img.url, img.publicId || null, id])))
     }
 
-    res.status(201).json({ message: 'Product added successfully!', id, image_url: primaryUrl, image_public_id: primaryPublicId, images: uploadedImages.map((i) => i.url) })
+    res.status(201).json({
+      message: 'Product added successfully!',
+      id,
+      stock: finalStock,
+      minimumStock: minStock,
+      image_url: primaryUrl,
+      image_public_id: primaryPublicId,
+      images: uploadedImages.map((i) => i.url),
+    })
   } catch (error) { next(error) }
 })
 
@@ -325,7 +333,7 @@ inventoryRouter.patch('/products/:id', async (req: AuthenticatedRequest, res, ne
     const userId = req.user?.id
     if (!userId) throw new AppError('Authentication required', 401)
 
-    const { rows: existingRows } = await pool.query('SELECT * FROM products WHERE id = $1 AND user_id = $2', [req.params.id, userId])
+    const { rows: existingRows } = await pool.query('SELECT * FROM products WHERE id = $1 AND (user_id = $2 OR user_id IS NULL)', [req.params.id, userId])
     const existing = existingRows[0]
     if (!existing) throw new AppError('Product not found', 404)
 
@@ -350,7 +358,7 @@ inventoryRouter.patch('/products/:id', async (req: AuthenticatedRequest, res, ne
          stock = $4,
          minimum_stock = $5,
          category_id = $6
-       WHERE id = $7 AND user_id = $8`,
+       WHERE id = $7 AND (user_id = $8 OR user_id IS NULL)`,
       [
         input.name ?? null,
         input.description ?? null,
@@ -368,22 +376,41 @@ inventoryRouter.patch('/products/:id', async (req: AuthenticatedRequest, res, ne
 })
 
 inventoryRouter.post('/products/:id/stock', async (req: AuthenticatedRequest, res, next) => {
-  const client = await pool.connect()
   try {
     const input = adjustmentSchema.parse(req.body)
     const userId = req.user?.id
-    await client.query('BEGIN')
-    const { rows } = await client.query('SELECT stock FROM products WHERE id = $1 AND (user_id = $2 OR user_id IS NULL) FOR UPDATE', [req.params.id, userId])
-    const product = rows[0]
-    if (!product) throw new AppError('Product not found', 404)
     const change = input.type === 'OUT' ? -input.quantity : input.quantity
-    if (product.stock + change < 0) throw new AppError('Stock cannot go below zero', 422)
-    await client.query('UPDATE products SET stock = stock + $1 WHERE id = $2', [change, req.params.id])
-    const balanceAfter = product.stock + change
-    await client.query('INSERT INTO stock_movements (id, product_id, movement_type, quantity, balance_after, note) VALUES (gen_random_uuid()::varchar(36), $1, $2, $3, $4, $5)', [req.params.id, input.type, change, balanceAfter, input.note ?? null])
-    await client.query('COMMIT')
-    res.json({ message: 'Stock updated', stock: balanceAfter })
-  } catch (error) { await client.query('ROLLBACK'); next(error) } finally { client.release() }
+
+    // Single atomic SQL round-trip instead of 5 sequential SSL round-trips
+    const { rows } = await pool.query(
+      `WITH target AS (
+         SELECT id, stock FROM products WHERE id = $2 AND (user_id = $3 OR user_id IS NULL) FOR UPDATE
+       ),
+       updated AS (
+         UPDATE products p
+         SET stock = p.stock + $1
+         FROM target t
+         WHERE p.id = t.id AND (t.stock + $1) >= 0
+         RETURNING p.id, p.stock
+       ),
+       logged AS (
+         INSERT INTO stock_movements (id, product_id, movement_type, quantity, balance_after, note)
+         SELECT gen_random_uuid()::varchar(36), u.id, $4, $1, u.stock, $5 FROM updated u
+       )
+       SELECT
+         (SELECT COUNT(*) FROM target) AS found_count,
+         (SELECT stock FROM updated) AS new_stock`,
+      [change, req.params.id, userId, input.type, input.note ?? null]
+    )
+
+    const row = rows[0]
+    if (!row || Number(row.found_count) === 0) throw new AppError('Product not found', 404)
+    if (row.new_stock === null || row.new_stock === undefined) {
+      throw new AppError('Stock cannot go below zero', 422)
+    }
+
+    res.json({ message: 'Stock updated', stock: Number(row.new_stock) })
+  } catch (error) { next(error) }
 })
 
 inventoryRouter.post('/upload', upload.single('image'), async (req: AuthenticatedRequest, res, next) => {
@@ -456,17 +483,28 @@ inventoryRouter.delete('/products/:id/images', async (req: AuthenticatedRequest,
 inventoryRouter.delete('/products/:id', async (req: AuthenticatedRequest, res, next) => {
   try {
     const userId = req.user?.id
-    const { rows: prodRows } = await pool.query('SELECT image_public_id FROM products WHERE id = $1 AND (user_id = $2 OR user_id IS NULL)', [req.params.id, userId])
-    const prod = prodRows[0]
-    if (prod?.image_public_id) {
-      await deleteFromCloudinary(prod.image_public_id)
+    const { rows: images } = await pool.query(
+      'SELECT public_id FROM product_images WHERE product_id = $1 AND public_id IS NOT NULL',
+      [req.params.id]
+    )
+    const { rows: deletedRows } = await pool.query(
+      'DELETE FROM products WHERE id = $1 AND (user_id = $2 OR user_id IS NULL) RETURNING image_public_id',
+      [req.params.id, userId]
+    )
+    if (deletedRows.length === 0) throw new AppError('Product not found', 404)
+
+    // Respond immediately; destroy remote Cloudinary assets asynchronously in background
+    const publicIds = new Set<string>()
+    if (deletedRows[0]?.image_public_id) publicIds.add(deletedRows[0].image_public_id)
+    for (const img of images) {
+      if (img.public_id) publicIds.add(img.public_id)
     }
-    const { rows: images } = await pool.query('SELECT public_id FROM product_images WHERE product_id = $1 AND public_id IS NOT NULL', [req.params.id])
-    if (images.length > 0) {
-      await Promise.all(images.map((img) => img.public_id && deleteFromCloudinary(img.public_id)))
+    if (publicIds.size > 0) {
+      void Promise.all([...publicIds].map((pid) => deleteFromCloudinary(pid))).catch((err) =>
+        console.error('Background Cloudinary cleanup error:', err)
+      )
     }
-    const result = await pool.query('DELETE FROM products WHERE id = $1 AND (user_id = $2 OR user_id IS NULL)', [req.params.id, userId])
-    if (result.rowCount === 0) throw new AppError('Product not found', 404)
+
     res.status(204).end()
   } catch (error) { next(error) }
 })

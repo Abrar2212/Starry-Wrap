@@ -1,28 +1,41 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { authFetch } from './api-client'
+import { compressImageFile } from './image-utils'
 import { CustomSelect } from './CustomSelect'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faCircle, faTag, faWarning } from '@fortawesome/free-solid-svg-icons'
+import { faCircle, faCloudArrowUp, faTag, faTimes, faWarning } from '@fortawesome/free-solid-svg-icons'
 import type { Category, InventoryProduct } from './types'
 
 type Props = {
   products: InventoryProduct[]
   categories: Category[]
-  onProductAdded: (id: string) => void
+  onOptimisticInsert: (product: InventoryProduct) => void
+  onFinalizeInsert: (tempId: string, realProduct: InventoryProduct | null) => void
   onSelectCategory?: (categoryName: string) => void
   onShowToast?: (msg: string, type?: 'success' | 'error') => void
+  sideSlot?: ReactNode
 }
 
-export function CategoryPanels({ products, categories, onProductAdded, onShowToast }: Props) {
-  const [loading, setLoading] = useState(false)
+export function CategoryPanels({
+  products,
+  categories,
+  onOptimisticInsert,
+  onFinalizeInsert,
+  onShowToast,
+  sideSlot,
+}: Props) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [stockStatus, setStockStatus] = useState('STOCK')
   const [categoryId, setCategoryId] = useState('')
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([])
+  const [isDragging, setIsDragging] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const statusOptions = [
-    { label: 'Stock (In Stock)', value: 'STOCK', icon: <FontAwesomeIcon icon={faCircle} style={{ color: '#10b981' }} /> },
-    { label: 'Restock (Low Stock Alert)', value: 'RESTOCK', icon: <FontAwesomeIcon icon={faCircle} style={{ color: '#f59e0b' }} /> },
-    { label: 'Stock Out', value: 'STOCK_OUT', icon: <FontAwesomeIcon icon={faCircle} style={{ color: '#ef4444' }} /> },
+    { label: 'In Stock', value: 'STOCK', icon: <FontAwesomeIcon icon={faCircle} style={{ fontSize: '0.5rem' }} /> },
+    { label: 'Low Stock (Restock)', value: 'RESTOCK', icon: <FontAwesomeIcon icon={faCircle} style={{ fontSize: '0.5rem', color: 'var(--crimson)', opacity: 0.7 }} /> },
+    { label: 'Stock Out', value: 'STOCK_OUT', icon: <FontAwesomeIcon icon={faCircle} style={{ fontSize: '0.5rem', color: 'var(--crimson)' }} /> },
   ]
 
   const categoryOptions = [
@@ -30,75 +43,154 @@ export function CategoryPanels({ products, categories, onProductAdded, onShowToa
     ...categories.map((cat) => ({ label: cat.name, value: cat.id, icon: <FontAwesomeIcon icon={faTag} /> })),
   ]
 
+  function syncFilesToInput(files: File[]) {
+    const limited = files.slice(0, 10)
+    setSelectedFiles(limited)
+    if (fileInputRef.current) {
+      const dt = new DataTransfer()
+      limited.forEach((file) => dt.items.add(file))
+      fileInputRef.current.files = dt.files
+    }
+  }
+
+  function handleRemoveSelectedFile(indexToRemove: number, e: React.MouseEvent) {
+    e.preventDefault()
+    e.stopPropagation()
+    const next = selectedFiles.filter((_, idx) => idx !== indexToRemove)
+    syncFilesToInput(next)
+  }
+
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const formElement = event.currentTarget
-    setLoading(true)
     setErrorMessage(null)
-    const form = new FormData(formElement)
-    form.set('stockStatus', stockStatus)
-    form.set('categoryId', categoryId)
+
+    const rawForm = new FormData(formElement)
+    const itemName = String(rawForm.get('name') || '').trim()
+    const itemPrice = String(Number(rawForm.get('price') || 0).toFixed(2))
+    const rawStock = Math.max(0, parseInt(String(rawForm.get('stock') || '0'), 10) || 0)
+    const itemDesc = String(rawForm.get('description') || '').trim() || null
+    const chosenStatus = stockStatus
+    const chosenCategoryId = categoryId || null
+    const chosenCategoryName = categories.find((c) => c.id === chosenCategoryId)?.name || null
+    const filesToUpload = [...selectedFiles]
+
+    const finalStock = chosenStatus === 'STOCK_OUT' ? 0 : rawStock
+    const minStock =
+      chosenStatus === 'STOCK_OUT'
+        ? 5
+        : chosenStatus === 'RESTOCK'
+        ? Math.max(finalStock, 5)
+        : Math.max(0, finalStock - 1)
+
+    // Create instant local blob preview URLs & insert optimistically in 0ms!
+    const previewUrls = filesToUpload.map((file) => URL.createObjectURL(file))
+    const tempId = `temp-${Date.now()}`
+    const optimisticProduct: InventoryProduct = {
+      id: tempId,
+      name: itemName,
+      description: itemDesc,
+      stock: finalStock,
+      minimumStock: minStock,
+      price: itemPrice,
+      categoryId: chosenCategoryId,
+      categoryName: chosenCategoryName,
+      brandName: null,
+      image_url: previewUrls[0] || null,
+      images: previewUrls,
+    }
+
+    onOptimisticInsert(optimisticProduct)
+    formElement.reset()
+    setStockStatus('STOCK')
+    setCategoryId('')
+    setSelectedFiles([])
+    if (onShowToast) onShowToast(`Adding "${itemName}"…`, 'success')
 
     try {
-      const response = await authFetch('/api/inventory/products', { method: 'POST', body: form })
-      const body = await response.json()
-      if (response.ok) {
-        formElement?.reset()
-        setStockStatus('STOCK')
-        setCategoryId('')
-        onProductAdded(body.id)
-        if (onShowToast) onShowToast('Product added successfully!', 'success')
-        const el = document.getElementById('inventory')
-        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      // Compress large photos client-side before sending over network
+      const compressedFiles = await Promise.all(filesToUpload.map((f) => compressImageFile(f)))
+
+      const payload = new FormData()
+      payload.set('name', itemName)
+      payload.set('price', itemPrice)
+      payload.set('stock', String(rawStock))
+      payload.set('stockStatus', chosenStatus)
+      payload.set('categoryId', chosenCategoryId ?? '')
+      if (itemDesc) payload.set('description', itemDesc)
+      compressedFiles.forEach((f) => payload.append('images', f))
+
+      const response = await authFetch('/api/inventory/products', { method: 'POST', body: payload })
+      const body = await response.json().catch(() => ({}))
+
+      if (response.ok && body.id) {
+        const serverImages: string[] = Array.isArray(body.images) ? body.images : []
+        const confirmedProduct: InventoryProduct = {
+          ...optimisticProduct,
+          id: body.id,
+          stock: typeof body.stock === 'number' ? body.stock : finalStock,
+          minimumStock: typeof body.minimumStock === 'number' ? body.minimumStock : minStock,
+          image_url: body.image_url || serverImages[0] || null,
+          image_public_id: body.image_public_id || null,
+          images: serverImages.length > 0 ? serverImages : body.image_url ? [body.image_url] : [],
+        }
+        onFinalizeInsert(tempId, confirmedProduct)
+        if (onShowToast) onShowToast(`"${itemName}" saved to catalog.`, 'success')
       } else {
+        onFinalizeInsert(tempId, null)
         const msg = body.message || 'Unable to add product.'
         setErrorMessage(msg)
         if (onShowToast) onShowToast(msg, 'error')
       }
-    } catch (err: any) {
-      console.error('Add product error:', err)
-      const msg = err?.message || 'Network error while adding product.'
+    } catch (err: unknown) {
+      onFinalizeInsert(tempId, null)
+      const msg = err instanceof Error ? err.message : 'Network error while adding product.'
       setErrorMessage(msg)
       if (onShowToast) onShowToast(msg, 'error')
     } finally {
-      setLoading(false)
+      previewUrls.forEach((u) => URL.revokeObjectURL(u))
     }
   }
 
-  const lowStockProducts = products.filter(p => p.stock <= p.minimumStock)
-  const stockOutProducts = lowStockProducts.filter(p => p.stock <= 0)
-  const restockProducts = lowStockProducts.filter(p => p.stock > 0)
-  
+  const lowStockProducts = products.filter((p) => p.stock <= p.minimumStock)
+  const stockOutProducts = lowStockProducts.filter((p) => p.stock <= 0)
+  const restockProducts = lowStockProducts.filter((p) => p.stock > 0)
+
   const totalProducts = products.length
   const healthyProducts = totalProducts - lowStockProducts.length
   const fillPercentage = totalProducts === 0 ? 0 : (healthyProducts / totalProducts) * 100
+  const hasAlerts = lowStockProducts.length > 0
 
   return (
-    <section className="category-column" aria-label="Add inventory item">
-      <article className="panel panel--meta" id="categories">
-        <h2>Add inventory item</h2>
-        <form className="stock-form" onSubmit={submit}>
+    <section className="operations-grid" aria-label="Inventory operations">
+      <article className="panel" id="categories">
+        <div className="panel__title-row">
+          <div>
+            <p className="panel__eyebrow">Catalog Entry</p>
+            <h2>New Inventory Item</h2>
+          </div>
+        </div>
+
+        <form className="stock-form" onSubmit={(e) => void submit(e)}>
           <label>
-            <span>Item name</span>
-            <input name="name" minLength={2} placeholder="e.g. Moon Cat Keyring" required />
+            <span>Item Name</span>
+            <input name="name" minLength={2} placeholder="e.g. Minimal Matte Gift Box" required />
           </label>
 
           <div className="stock-form__grid">
             <label>
-              <span>Selling price</span>
+              <span>Selling Price (৳)</span>
               <input name="price" type="number" min="0" step="0.01" defaultValue="0" required />
             </label>
             <label>
-              <span>Stock quantity</span>
+              <span>Initial Stock</span>
               <input name="stock" type="number" min="0" defaultValue="0" required />
             </label>
           </div>
 
           <div className="stock-form__grid">
             <div>
-              <span style={{ fontSize: '0.86rem', color: '#4f453f', fontWeight: 500, display: 'block', marginBottom: '8px' }}>
-                Stock Status
-              </span>
+              <span className="field-label">Stock Status</span>
               <CustomSelect
                 options={statusOptions}
                 value={stockStatus}
@@ -107,14 +199,12 @@ export function CategoryPanels({ products, categories, onProductAdded, onShowToa
               />
             </div>
             <div>
-              <span style={{ fontSize: '0.86rem', color: '#4f453f', fontWeight: 500, display: 'block', marginBottom: '8px' }}>
-                Category
-              </span>
+              <span className="field-label">Category</span>
               <CustomSelect
                 options={categoryOptions}
                 value={categoryId}
                 onChange={setCategoryId}
-                placeholder="Choose category..."
+                placeholder="Choose category…"
                 name="categoryId"
               />
             </div>
@@ -122,80 +212,146 @@ export function CategoryPanels({ products, categories, onProductAdded, onShowToa
 
           <label>
             <span>Description</span>
-            <textarea name="description" rows={3} placeholder="Colour, material, collection..." />
+            <textarea name="description" rows={3} placeholder="Dimensions, finish, collection notes…" />
           </label>
 
-          <label>
-            <span>Product photos (up to 10, any format)</span>
-            <input name="images" type="file" accept="image/*,.heic,.heif,.avif,.webp,.png,.jpg,.jpeg,.gif,.svg,.bmp,.tiff" multiple />
-          </label>
+          <div className="photo-upload-field">
+            <span className="field-label">Product Photos (up to 10)</span>
+            <label
+              className={`photo-dropzone ${isDragging ? 'is-dragging' : ''} ${selectedFiles.length > 0 ? 'has-files' : ''}`}
+              onDragOver={(e) => {
+                e.preventDefault()
+                setIsDragging(true)
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault()
+                setIsDragging(false)
+                if (e.dataTransfer.files?.length) {
+                  syncFilesToInput(Array.from(e.dataTransfer.files))
+                }
+              }}
+            >
+              <input
+                ref={fileInputRef}
+                className="photo-dropzone__input"
+                name="images"
+                type="file"
+                accept="image/*,.heic,.heif,.avif,.webp,.png,.jpg,.jpeg,.gif,.svg,.bmp,.tiff"
+                multiple
+                onChange={(e) => {
+                  const files = Array.from(e.target.files ?? []).slice(0, 10)
+                  setSelectedFiles(files)
+                }}
+              />
+              <span className="photo-dropzone__icon" aria-hidden="true">
+                <FontAwesomeIcon icon={faCloudArrowUp} />
+              </span>
+              <span className="photo-dropzone__copy">
+                <strong>
+                  {selectedFiles.length > 0
+                    ? `${selectedFiles.length} photo${selectedFiles.length === 1 ? '' : 's'} ready to upload`
+                    : 'Click to choose photos or drag & drop'}
+                </strong>
+                <small>PNG, JPG, WEBP, AVIF, HEIC · Maximum 10 images</small>
+              </span>
+              <span className="photo-dropzone__cta">Browse Files</span>
+            </label>
 
-          <button className="button-primary" type="submit" disabled={loading} style={{ width: '100%', padding: '14px', marginTop: '6px' }}>
-            {loading ? 'Adding...' : 'Add product'}
+            {selectedFiles.length > 0 && (
+              <div className="selected-files-list" aria-label="Selected photos">
+                {selectedFiles.map((file, idx) => (
+                  <span key={`${file.name}-${idx}`} className="selected-file-chip">
+                    <span className="selected-file-chip__name">{file.name}</span>
+                    <button
+                      type="button"
+                      className="selected-file-chip__remove"
+                      onClick={(e) => handleRemoveSelectedFile(idx, e)}
+                      aria-label={`Remove ${file.name}`}
+                    >
+                      <FontAwesomeIcon icon={faTimes} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <button className="button-primary" type="submit" style={{ width: '100%', padding: '12px' }}>
+            Add Product
           </button>
 
           {errorMessage && (
-            <span
-              role="status"
-              className="negative"
-              style={{ display: 'block', textAlign: 'center', marginTop: '10px', fontWeight: 600, fontSize: '0.85rem' }}
-            >
-              <FontAwesomeIcon icon={faWarning} style={{ marginRight: '4px' }} /> {errorMessage}
+            <span role="status" className="inline-feedback inline-feedback--error">
+              <FontAwesomeIcon icon={faWarning} style={{ marginRight: '6px' }} />
+              {errorMessage}
             </span>
           )}
         </form>
       </article>
 
-      <article className="panel panel--alert">
-        <div className="panel__alert-content">
-          <h2>Restock alerts</h2>
+      <div className="operations-side-stack">
+        <article className="panel panel--alert">
+          <div className="panel__title-row" style={{ marginBottom: '6px' }}>
+            <h2>Restock Alerts</h2>
+            {hasAlerts && (
+              <span className="status-badge status-badge--crimson">
+                <span className="status-dot-mono" aria-hidden="true" />
+                {lowStockProducts.length} Alert{lowStockProducts.length === 1 ? '' : 's'}
+              </span>
+            )}
+          </div>
           {totalProducts === 0 ? (
             <p>No products in inventory yet.</p>
           ) : lowStockProducts.length === 0 ? (
-            <p>All products are currently well-stocked. Great job!</p>
+            <p>All {totalProducts} products are above minimum stock levels.</p>
           ) : (
-            <div style={{ marginBottom: '14px' }}>
-              <p style={{ marginBottom: '12px', fontSize: '0.9rem' }}>
-                You have <strong>{lowStockProducts.length}</strong> product{lowStockProducts.length === 1 ? '' : 's'} that need attention:
+            <>
+              <p>
+                <strong>{lowStockProducts.length}</strong> item{lowStockProducts.length === 1 ? '' : 's'} below threshold:
               </p>
-              <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 16px 0', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {stockOutProducts.slice(0, 3).map(p => (
-                  <li key={p.id} style={{ fontSize: '0.85rem', display: 'flex', justifyContent: 'space-between', padding: '6px 8px', background: '#fff1f2', borderRadius: '6px', border: '1px solid #ffe4e6' }}>
-                    <span style={{ color: '#9f1239', fontWeight: 600 }}><FontAwesomeIcon icon={faCircle} style={{ color: '#ef4444', marginRight: '6px' }} /> {p.name}</span>
-                    <span style={{ color: '#9f1239', fontWeight: 600 }}>Stock out</span>
+              <ul className="alert-list">
+                {stockOutProducts.slice(0, 3).map((p) => (
+                  <li key={p.id} className="alert-list__item alert-list__item--crimson">
+                    <span className="alert-list__name">
+                      <span className="status-dot-crimson" aria-hidden="true" />
+                      {p.name}
+                    </span>
+                    <span className="alert-list__qty alert-list__qty--crimson">OUT (0)</span>
                   </li>
                 ))}
-                {restockProducts.slice(0, 3 - Math.min(3, stockOutProducts.length)).map(p => (
-                  <li key={p.id} style={{ fontSize: '0.85rem', display: 'flex', justifyContent: 'space-between', padding: '6px 8px', background: '#fff7ed', borderRadius: '6px', border: '1px solid #ffedd5' }}>
-                    <span style={{ color: '#9a3412', fontWeight: 600 }}><FontAwesomeIcon icon={faCircle} style={{ color: '#f59e0b', marginRight: '6px' }} /> {p.name}</span>
-                    <span style={{ color: '#9a3412', fontWeight: 600 }}>{p.stock} left</span>
+                {restockProducts.slice(0, Math.max(0, 4 - stockOutProducts.length)).map((p) => (
+                  <li key={p.id} className="alert-list__item">
+                    <span className="alert-list__name">
+                      <span className="status-dot-crimson" aria-hidden="true" />
+                      {p.name}
+                    </span>
+                    <span className="alert-list__qty">{p.stock} left</span>
                   </li>
                 ))}
-                {lowStockProducts.length > 3 && (
-                  <li style={{ fontSize: '0.8rem', color: '#81756e', fontStyle: 'italic', textAlign: 'center', marginTop: '4px' }}>
-                    + {lowStockProducts.length - 3} more...
+                {lowStockProducts.length > 4 && (
+                  <li style={{ fontSize: '0.76rem', opacity: 0.75, paddingTop: '2px' }}>
+                    + {lowStockProducts.length - 4} additional item{lowStockProducts.length - 4 === 1 ? '' : 's'}
                   </li>
                 )}
               </ul>
-            </div>
+            </>
           )}
-          
-          <div className="alert-meter" aria-hidden="true" style={{ marginTop: 'auto' }}>
-            <div 
-              className="alert-meter__fill" 
-              style={{ 
-                width: `${fillPercentage}%`, 
-                background: fillPercentage < 30 ? '#ef4444' : fillPercentage < 70 ? '#f59e0b' : '#10b981',
-                transition: 'width 0.5s ease-out, background-color 0.5s ease'
-              }} 
+
+          <div className="alert-meter" aria-hidden="true">
+            <div
+              className={`alert-meter__fill ${hasAlerts && fillPercentage < 60 ? 'alert-meter__fill--crimson' : ''}`}
+              style={{ width: `${fillPercentage}%` }}
             />
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: '#81756e', marginTop: '6px', fontWeight: 600 }}>
-            <span>Healthy Stock: {healthyProducts}</span>
+          <div className="alert-meter__meta">
+            <span>Healthy: {healthyProducts}</span>
             <span>Total: {totalProducts}</span>
           </div>
-        </div>
-      </article>
+        </article>
+
+        {sideSlot}
+      </div>
     </section>
   )
 }

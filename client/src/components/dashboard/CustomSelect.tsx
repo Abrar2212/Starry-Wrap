@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { ReactNode } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
@@ -41,11 +41,11 @@ export function CustomSelect({
 
   const selectedOption = options.find((opt) => opt.value === value)
 
-  const updatePosition = () => {
+  const updatePosition = useCallback(() => {
     if (containerRef.current) {
       const rect = containerRef.current.getBoundingClientRect()
       const spaceBelow = window.innerHeight - rect.bottom
-      const spaceAbove = rect.top
+      const spaceAbove = window.innerHeight - spaceBelow - rect.height
       const shouldDropUp = direction === 'up' || (direction === 'auto' && spaceBelow < 220 && spaceAbove > 120)
 
       if (shouldDropUp) {
@@ -64,7 +64,7 @@ export function CustomSelect({
         })
       }
     }
-  }
+  }, [direction])
 
   useEffect(() => {
     if (isOpen) {
@@ -76,7 +76,7 @@ export function CustomSelect({
       window.removeEventListener('resize', updatePosition)
       window.removeEventListener('scroll', updatePosition, true)
     }
-  }, [isOpen, direction])
+  }, [isOpen, updatePosition])
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {

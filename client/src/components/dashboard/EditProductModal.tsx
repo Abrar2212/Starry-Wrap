@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { authFetch } from './api-client'
 import { CustomSelect } from './CustomSelect'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faCircle, faTag } from '@fortawesome/free-solid-svg-icons'
+import { faCircle, faTag, faTimes } from '@fortawesome/free-solid-svg-icons'
 import type { Category, InventoryProduct } from './types'
 
 type EditProductModalProps = {
@@ -10,11 +10,20 @@ type EditProductModalProps = {
   categories: Category[]
   isOpen: boolean
   onClose: () => void
+  onProductPatch?: (productId: string, patch: Partial<InventoryProduct>) => void
   onProductUpdated: () => void
   onShowToast?: (msg: string, type?: 'success' | 'error') => void
 }
 
-export function EditProductModal({ product, categories, isOpen, onClose, onProductUpdated, onShowToast }: EditProductModalProps) {
+export function EditProductModal({
+  product,
+  categories,
+  isOpen,
+  onClose,
+  onProductPatch,
+  onProductUpdated,
+  onShowToast,
+}: EditProductModalProps) {
   const [name, setName] = useState('')
   const [price, setPrice] = useState('0')
   const [stock, setStock] = useState('0')
@@ -22,11 +31,12 @@ export function EditProductModal({ product, categories, isOpen, onClose, onProdu
   const [categoryId, setCategoryId] = useState('')
   const [description, setDescription] = useState('')
   const [loading, setLoading] = useState(false)
+  const [prevProduct, setPrevProduct] = useState<InventoryProduct | null>(null)
 
   const statusOptions = [
-    { label: 'In Stock (Normal)', value: 'STOCK', icon: <FontAwesomeIcon icon={faCircle} style={{ color: '#10b981' }} /> },
-    { label: 'Restock (Low Stock Alert)', value: 'RESTOCK', icon: <FontAwesomeIcon icon={faCircle} style={{ color: '#f59e0b' }} /> },
-    { label: 'Stock Out (Zero Quantity)', value: 'STOCK_OUT', icon: <FontAwesomeIcon icon={faCircle} style={{ color: '#ef4444' }} /> },
+    { label: 'In Stock (Normal)', value: 'STOCK', icon: <FontAwesomeIcon icon={faCircle} style={{ fontSize: '0.5rem' }} /> },
+    { label: 'Restock (Low Stock)', value: 'RESTOCK', icon: <FontAwesomeIcon icon={faCircle} style={{ fontSize: '0.5rem', opacity: 0.55 }} /> },
+    { label: 'Stock Out (Zero)', value: 'STOCK_OUT', icon: <FontAwesomeIcon icon={faCircle} style={{ fontSize: '0.5rem', opacity: 0.25 }} /> },
   ]
 
   const categoryOptions = [
@@ -34,7 +44,8 @@ export function EditProductModal({ product, categories, isOpen, onClose, onProdu
     ...categories.map((cat) => ({ label: cat.name, value: cat.id, icon: <FontAwesomeIcon icon={faTag} /> })),
   ]
 
-  useEffect(() => {
+  if (product !== prevProduct) {
+    setPrevProduct(product)
     if (product) {
       setName(product.name)
       setPrice(String(product.price))
@@ -49,7 +60,7 @@ export function EditProductModal({ product, categories, isOpen, onClose, onProdu
         setStockStatus('STOCK')
       }
     }
-  }, [product])
+  }
 
   if (!isOpen || !product) return null
 
@@ -73,7 +84,20 @@ export function EditProductModal({ product, categories, isOpen, onClose, onProdu
       })
 
       if (response.ok) {
-        if (onShowToast) onShowToast(`Product "${name}" updated successfully!`, 'success')
+        const body = await response.json().catch(() => ({}))
+        const resolvedCatName = categories.find((c) => c.id === categoryId)?.name || null
+        if (onProductPatch) {
+          onProductPatch(product.id, {
+            name: name.trim(),
+            price: String(Number(price).toFixed(2)),
+            stock: typeof body.stock === 'number' ? body.stock : Number(stock),
+            minimumStock: typeof body.minimumStock === 'number' ? body.minimumStock : product.minimumStock,
+            categoryId: categoryId || null,
+            categoryName: resolvedCatName,
+            description: description.trim() || null,
+          })
+        }
+        if (onShowToast) onShowToast(`"${name}" updated.`, 'success')
         onProductUpdated()
         onClose()
       } else {
@@ -94,37 +118,19 @@ export function EditProductModal({ product, categories, isOpen, onClose, onProdu
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div className="panel auth-modal-card" style={{ maxWidth: '520px' }}>
+      <div className="panel auth-modal-card" style={{ maxWidth: '500px' }}>
         <button
           type="button"
+          className="modal-close-btn"
           onClick={onClose}
-          style={{
-            position: 'absolute',
-            top: '16px',
-            right: '16px',
-            background: 'rgba(129, 117, 110, 0.1)',
-            border: 0,
-            borderRadius: '999px',
-            width: '34px',
-            height: '34px',
-            display: 'grid',
-            placeItems: 'center',
-            fontSize: '1rem',
-            cursor: 'pointer',
-            color: '#7b5455',
-          }}
           aria-label="Close modal"
         >
-          ✕
+          <FontAwesomeIcon icon={faTimes} />
         </button>
 
-        <div style={{ textAlign: 'center', marginBottom: '16px' }}>
-          <span style={{ fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.15em', color: '#7b5455', fontWeight: 700 }}>
-            Inventory Management
-          </span>
-          <h2 style={{ fontSize: '1.45rem', margin: '4px 0 0', color: '#26170c' }}>
-            Edit Product
-          </h2>
+        <div style={{ marginBottom: '20px' }}>
+          <p className="panel__eyebrow">Catalog Editor</p>
+          <h2 style={{ fontSize: '1.35rem' }}>Edit Product</h2>
         </div>
 
         <form className="stock-form" onSubmit={handleSubmit}>
@@ -146,39 +152,35 @@ export function EditProductModal({ product, categories, isOpen, onClose, onProdu
 
           <div className="stock-form__grid">
             <div>
-              <span style={{ fontSize: '0.86rem', color: '#4f453f', fontWeight: 500, display: 'block', marginBottom: '8px' }}>
-                Stock Status
-              </span>
+              <span className="field-label">Stock Status</span>
               <CustomSelect
                 options={statusOptions}
                 value={stockStatus}
-                onChange={(val) => setStockStatus(val as any)}
+                onChange={(val) => setStockStatus(val as 'STOCK' | 'STOCK_OUT' | 'RESTOCK')}
               />
             </div>
             <div>
-              <span style={{ fontSize: '0.86rem', color: '#4f453f', fontWeight: 500, display: 'block', marginBottom: '8px' }}>
-                Category
-              </span>
+              <span className="field-label">Category</span>
               <CustomSelect
                 options={categoryOptions}
                 value={categoryId}
                 onChange={setCategoryId}
-                placeholder="Choose category..."
+                placeholder="Choose category…"
               />
             </div>
           </div>
 
           <label>
             <span>Description</span>
-            <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Product details..." />
+            <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Product details…" />
           </label>
 
-          <div style={{ display: 'flex', gap: '10px', marginTop: '12px' }}>
+          <div style={{ display: 'flex', gap: '10px', marginTop: '8px' }}>
             <button type="button" className="button-secondary" onClick={onClose} style={{ flex: 1 }}>
               Cancel
             </button>
             <button type="submit" className="button-primary" disabled={loading} style={{ flex: 2 }}>
-              {loading ? 'Saving...' : 'Save Changes'}
+              {loading ? 'Saving…' : 'Save Changes'}
             </button>
           </div>
         </form>

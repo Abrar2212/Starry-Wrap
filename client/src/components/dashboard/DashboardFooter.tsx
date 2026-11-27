@@ -1,15 +1,17 @@
 export function DashboardFooter() {
   return (
     <footer className="dashboard-footer">
-      <div>
-        <strong>Starry Wrap</strong>
-        <p>Inventory systems with structured operations and clean architecture.</p>
+      <div className="dashboard-footer__inner">
+        <div>
+          <strong>Starry Wrap</strong>
+          <p>Inventory &amp; catalog operations dashboard.</p>
+        </div>
+        <nav aria-label="Footer links">
+          <a href="#dashboard">Overview</a>
+          <a href="#all-products">Catalog</a>
+          <a href="#add-category">Categories</a>
+        </nav>
       </div>
-      <nav aria-label="Footer links">
-        <a href="#support">Privacy policy</a>
-        <a href="#support">Terms of service</a>
-        <a href="#reports">API docs</a>
-      </nav>
     </footer>
   )
 }

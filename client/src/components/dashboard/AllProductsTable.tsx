@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { authFetch } from './api-client'
 import { apiUrl } from '../../config'
 import { EditProductModal } from './EditProductModal'
+import { ConfirmDialog } from './ConfirmDialog'
 import { CustomSelect } from './CustomSelect'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faPen, faTrash, faTag, faCircle } from '@fortawesome/free-solid-svg-icons'
+import { faBoxOpen, faCircle, faPen, faSearch, faTag, faTrash } from '@fortawesome/free-solid-svg-icons'
 import type { Category, InventoryProduct } from './types'
 
 type Props = {
@@ -13,6 +14,8 @@ type Props = {
   onSelect: (id: string) => void
   selectedCategory?: string
   onCategoryChange?: (category: string) => void
+  onProductPatch: (productId: string, patch: Partial<InventoryProduct>) => void
+  onProductRemoved: (productId: string) => () => void
   onInventoryUpdated?: () => void
   onShowToast?: (msg: string, type?: 'success' | 'error') => void
 }
@@ -23,19 +26,25 @@ export function AllProductsTable({
   onSelect,
   selectedCategory = '',
   onCategoryChange,
+  onProductPatch,
+  onProductRemoved,
   onInventoryUpdated,
   onShowToast,
 }: Props) {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState(selectedCategory)
+  const [prevSelectedCategory, setPrevSelectedCategory] = useState(selectedCategory)
   const [editingProduct, setEditingProduct] = useState<InventoryProduct | null>(null)
+  const [confirmDeleteProduct, setConfirmDeleteProduct] = useState<InventoryProduct | null>(null)
   const [updatingId, setUpdatingId] = useState<string | null>(null)
   const [currentPage, setCurrentPage] = useState(1)
   const itemsPerPage = 10
 
-  useEffect(() => {
+  if (selectedCategory !== prevSelectedCategory) {
+    setPrevSelectedCategory(selectedCategory)
     setCategory(selectedCategory)
-  }, [selectedCategory])
+    setCurrentPage(1)
+  }
 
   const handleCategoryChange = (newCat: string) => {
     setCategory(newCat)
@@ -47,23 +56,41 @@ export function AllProductsTable({
     () =>
       products.filter(
         (product) =>
-          product.name.toLowerCase().includes(query.toLowerCase()) && (!category || product.categoryName === category)
+          product.name.toLowerCase().includes(query.toLowerCase()) &&
+          (!category || product.categoryName === category)
       ),
     [products, query, category]
   )
 
-  useEffect(() => {
-    setCurrentPage(1)
-  }, [query, category])
-
   const totalPages = Math.max(1, Math.ceil(visibleProducts.length / itemsPerPage))
+  const safePage = Math.min(currentPage, totalPages)
 
   const paginatedProducts = useMemo(() => {
-    const start = (currentPage - 1) * itemsPerPage
+    const start = (safePage - 1) * itemsPerPage
     return visibleProducts.slice(start, start + itemsPerPage)
-  }, [visibleProducts, currentPage, itemsPerPage])
+  }, [visibleProducts, safePage, itemsPerPage])
 
   const handleQuickStatusChange = async (product: InventoryProduct, newStatus: 'STOCK' | 'STOCK_OUT' | 'RESTOCK') => {
+    const prevStock = product.stock
+    const prevMin = product.minimumStock
+
+    let nextStock = prevStock
+    let nextMin: number
+    if (newStatus === 'STOCK_OUT') {
+      nextStock = 0
+      nextMin = 5
+    } else if (newStatus === 'RESTOCK') {
+      nextMin = Math.max(prevStock, 5)
+    } else {
+      if (prevStock <= 0) nextStock = 10
+      nextMin = Math.max(0, nextStock - 1)
+    }
+
+    // 0ms Optimistic Status Patch
+    onProductPatch(product.id, { stock: nextStock, minimumStock: nextMin })
+    const label = newStatus === 'STOCK' ? 'In stock' : newStatus === 'RESTOCK' ? 'Restock needed' : 'Stock out'
+    if (onShowToast) onShowToast(`"${product.name}" set to ${label}.`, 'success')
+
     setUpdatingId(product.id)
     try {
       const response = await authFetch(`/api/inventory/products/${product.id}`, {
@@ -72,55 +99,68 @@ export function AllProductsTable({
         body: JSON.stringify({ stockStatus: newStatus }),
       })
       if (response.ok) {
-        const label = newStatus === 'STOCK' ? 'In stock' : newStatus === 'RESTOCK' ? 'Restock needed' : 'Stock out'
-        if (onShowToast) onShowToast(`Status for "${product.name}" changed to ${label}!`, 'success')
-        if (onInventoryUpdated) onInventoryUpdated()
+        const body = await response.json().catch(() => ({}))
+        if (typeof body.stock === 'number') {
+          onProductPatch(product.id, { stock: body.stock, minimumStock: body.minimumStock ?? nextMin })
+        }
       } else {
+        onProductPatch(product.id, { stock: prevStock, minimumStock: prevMin })
         const body = await response.json().catch(() => ({}))
         if (onShowToast) onShowToast(body.message || 'Failed to update status', 'error')
       }
     } catch {
-      if (onShowToast) onShowToast('Network error while updating status', 'error')
+      onProductPatch(product.id, { stock: prevStock, minimumStock: prevMin })
+      if (onShowToast) onShowToast('Network error — status reverted.', 'error')
     } finally {
       setUpdatingId(null)
     }
   }
 
-  const handleDeleteProduct = async (product: InventoryProduct) => {
-    if (!window.confirm(`Are you sure you want to delete "${product.name}"?`)) return
-    
-    setUpdatingId(product.id)
+  const executeDeleteProduct = async (product: InventoryProduct) => {
+    setConfirmDeleteProduct(null)
+
+    // 0ms Live Optimistic Row Removal!
+    const rollback = onProductRemoved(product.id)
+    if (onShowToast) onShowToast(`"${product.name}" deleted.`, 'success')
+
     try {
       const response = await authFetch(`/api/inventory/products/${product.id}`, { method: 'DELETE' })
-      if (response.ok || response.status === 204) {
-        if (onShowToast) onShowToast(`Product deleted successfully!`, 'success')
-        if (onInventoryUpdated) onInventoryUpdated()
-      } else {
+      if (!response.ok && response.status !== 204) {
+        rollback()
         const data = await response.json().catch(() => ({}))
         if (onShowToast) onShowToast(data.message || 'Failed to delete product', 'error')
       }
     } catch {
-      if (onShowToast) onShowToast('Error deleting product', 'error')
-    } finally {
-      setUpdatingId(null)
+      rollback()
+      if (onShowToast) onShowToast('Network error — delete reverted.', 'error')
     }
   }
 
   return (
     <section className="panel panel--table" id="inventory" aria-labelledby="products-title">
-      <div className="panel__title-row">
-        <h2 id="products-title">All products</h2>
-        <span>
-          Page {currentPage} of {totalPages} ({visibleProducts.length} total)
+      <div className="panel__title-row" style={{ marginBottom: '4px' }}>
+        <div>
+          <p className="panel__eyebrow">Product Catalog</p>
+          <h2 id="products-title">All Products</h2>
+        </div>
+        <span className="panel__meta-count">
+          Page {safePage} / {totalPages} · {visibleProducts.length} items
         </span>
       </div>
 
-      <div className="product-filters" style={{ display: 'grid', gridTemplateColumns: '1fr 220px', gap: '12px', alignItems: 'center' }}>
-        <input
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Filter by product name..."
-        />
+      <div className="product-filters">
+        <div className="search-input-wrap">
+          <FontAwesomeIcon icon={faSearch} className="search-input-wrap__icon" aria-hidden="true" />
+          <input
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value)
+              setCurrentPage(1)
+            }}
+            placeholder="Search products by name…"
+            aria-label="Search products by name"
+          />
+        </div>
         <CustomSelect
           options={[
             { label: 'All categories', value: '' },
@@ -129,7 +169,6 @@ export function AllProductsTable({
           value={category}
           onChange={handleCategoryChange}
           placeholder="All categories"
-          style={{ minWidth: '220px' }}
         />
       </div>
 
@@ -137,11 +176,11 @@ export function AllProductsTable({
         <table>
           <thead>
             <tr>
-              <th>Photo</th>
-              <th>Product</th>
+              <th>Media</th>
+              <th>Item</th>
               <th>Category</th>
               <th>Price</th>
-              <th>In stock</th>
+              <th>Stock</th>
               <th>Status</th>
               <th style={{ textAlign: 'right' }}>Actions</th>
             </tr>
@@ -151,83 +190,75 @@ export function AllProductsTable({
               const currentStatus =
                 product.stock <= 0 ? 'STOCK_OUT' : product.stock <= product.minimumStock ? 'RESTOCK' : 'STOCK'
               const thumbUrl = product.image_url || product.images[0]
+              const isTemp = product.id.startsWith('temp-')
 
               return (
                 <tr key={product.id} className="product-row">
-                  <td onClick={() => onSelect(product.id)} style={{ cursor: 'pointer' }}>
+                  <td onClick={() => !isTemp && onSelect(product.id)} style={{ cursor: isTemp ? 'default' : 'pointer' }}>
                     {thumbUrl ? (
                       <div className="product-photo-cell">
                         <img
                           className="product-thumb"
                           src={apiUrl(thumbUrl)}
-                          alt={`${product.name} thumbnail`}
+                          alt={product.name}
                           onError={(e) => {
                             e.currentTarget.style.display = 'none'
                           }}
                         />
-                        <small>
-                          {product.images.length || 1} photo{product.images.length === 1 ? '' : 's'}
-                        </small>
+                        <small>{product.images.length || 1}</small>
                       </div>
                     ) : (
-                      <span className="product-thumb product-thumb--empty">✦</span>
+                      <span className="product-thumb product-thumb--empty">
+                        <FontAwesomeIcon icon={faBoxOpen} aria-hidden="true" />
+                      </span>
                     )}
                   </td>
-                  <td onClick={() => onSelect(product.id)} style={{ cursor: 'pointer' }}>
-                    <strong>{product.name}</strong>
-                    <br />
-                    <small>{product.description || 'No description'}</small>
+                  <td onClick={() => !isTemp && onSelect(product.id)} style={{ cursor: isTemp ? 'default' : 'pointer' }}>
+                    <span className="table-product-name">{product.name}</span>
+                    <span className="table-product-desc">{product.description || '—'}</span>
                   </td>
-                  <td onClick={() => onSelect(product.id)} style={{ cursor: 'pointer' }}>
-                    {product.categoryName ?? 'Uncategorized'}
+                  <td onClick={() => !isTemp && onSelect(product.id)} style={{ cursor: isTemp ? 'default' : 'pointer' }}>
+                    <span className="tag">{product.categoryName ?? 'Uncategorized'}</span>
                   </td>
-                  <td onClick={() => onSelect(product.id)} style={{ cursor: 'pointer' }}>
+                  <td className="mono-cell" onClick={() => !isTemp && onSelect(product.id)} style={{ cursor: isTemp ? 'default' : 'pointer' }}>
                     ৳{Number(product.price).toFixed(2)}
                   </td>
-                  <td onClick={() => onSelect(product.id)} style={{ cursor: 'pointer' }}>
+                  <td className="mono-cell" onClick={() => !isTemp && onSelect(product.id)} style={{ cursor: isTemp ? 'default' : 'pointer' }}>
                     <strong>{product.stock}</strong>
                   </td>
                   <td>
                     <CustomSelect
                       options={[
-                        { label: 'In Stock', value: 'STOCK', icon: <FontAwesomeIcon icon={faCircle} style={{ color: '#10b981' }} /> },
-                        { label: 'Restock Needed', value: 'RESTOCK', icon: <FontAwesomeIcon icon={faCircle} style={{ color: '#f59e0b' }} /> },
-                        { label: 'Stock Out', value: 'STOCK_OUT', icon: <FontAwesomeIcon icon={faCircle} style={{ color: '#ef4444' }} /> },
+                        { label: 'In Stock', value: 'STOCK', icon: <FontAwesomeIcon icon={faCircle} style={{ fontSize: '0.5rem' }} /> },
+                        { label: 'Restock', value: 'RESTOCK', icon: <FontAwesomeIcon icon={faCircle} style={{ fontSize: '0.5rem', color: 'var(--crimson)', opacity: 0.7 }} /> },
+                        { label: 'Stock Out', value: 'STOCK_OUT', icon: <FontAwesomeIcon icon={faCircle} style={{ fontSize: '0.5rem', color: 'var(--crimson)' }} /> },
                       ]}
                       value={currentStatus}
-                      onChange={(val) => handleQuickStatusChange(product, val as 'STOCK' | 'STOCK_OUT' | 'RESTOCK')}
-                      disabled={updatingId === product.id}
+                      onChange={(val) => void handleQuickStatusChange(product, val as 'STOCK' | 'STOCK_OUT' | 'RESTOCK')}
+                      disabled={isTemp || updatingId === product.id}
                       direction="up"
-                      style={{ minWidth: '160px' }}
+                      style={{ minWidth: '150px' }}
                     />
                   </td>
                   <td style={{ textAlign: 'right' }}>
-                    <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
+                    <div className="table-actions-cell">
                       <button
                         type="button"
-                        className="button-secondary"
+                        className="button-secondary button-sm"
+                        disabled={isTemp}
                         onClick={() => setEditingProduct(product)}
-                        style={{ padding: '6px 12px', fontSize: '0.8rem', borderRadius: '8px' }}
                       >
-                        <FontAwesomeIcon icon={faPen} style={{ marginRight: '6px' }} /> Edit
+                        <FontAwesomeIcon icon={faPen} aria-hidden="true" />
+                        <span>Edit</span>
                       </button>
                       <button
                         type="button"
-                        disabled={updatingId === product.id}
-                        onClick={() => handleDeleteProduct(product)}
-                        style={{ 
-                          padding: '6px 12px', 
-                          fontSize: '0.8rem', 
-                          borderRadius: '8px', 
-                          color: '#fff', 
-                          background: '#dc2626',
-                          border: 'none',
-                          cursor: updatingId === product.id ? 'not-allowed' : 'pointer',
-                          fontWeight: 600,
-                          opacity: updatingId === product.id ? 0.6 : 1
-                        }}
+                        className="button-danger button-sm"
+                        disabled={isTemp || updatingId === product.id}
+                        onClick={() => setConfirmDeleteProduct(product)}
                       >
-                        <FontAwesomeIcon icon={faTrash} style={{ marginRight: '6px' }} /> Delete
+                        <FontAwesomeIcon icon={faTrash} aria-hidden="true" />
+                        <span>Delete</span>
                       </button>
                     </div>
                   </td>
@@ -236,7 +267,7 @@ export function AllProductsTable({
             })}
             {visibleProducts.length === 0 && (
               <tr>
-                <td colSpan={7} style={{ textAlign: 'center', padding: '24px', color: '#81756e' }}>
+                <td colSpan={7} style={{ textAlign: 'center', padding: '32px', color: 'var(--fg-muted)' }}>
                   No products match this filter.
                 </td>
               </tr>
@@ -246,52 +277,37 @@ export function AllProductsTable({
       </div>
 
       {visibleProducts.length > 0 && (
-        <div
-          className="pagination-bar"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginTop: '16px',
-            flexWrap: 'wrap',
-            gap: '12px',
-            paddingTop: '12px',
-            borderTop: '1px solid rgba(129, 117, 110, 0.15)',
-          }}
-        >
-          <small style={{ color: '#4f453f', fontWeight: 500 }}>
-            Showing {Math.min((currentPage - 1) * itemsPerPage + 1, visibleProducts.length)}–
-            {Math.min(currentPage * itemsPerPage, visibleProducts.length)} of {visibleProducts.length} items
+        <div className="pagination-bar">
+          <small>
+            Showing {Math.min((safePage - 1) * itemsPerPage + 1, visibleProducts.length)}–
+            {Math.min(safePage * itemsPerPage, visibleProducts.length)} of {visibleProducts.length}
           </small>
-          <div className="pagination-controls" style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+          <div className="pagination-controls">
             <button
               type="button"
-              className="button-secondary"
-              disabled={currentPage === 1}
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              style={{ padding: '6px 12px', fontSize: '0.82rem', borderRadius: '8px', cursor: currentPage === 1 ? 'not-allowed' : 'pointer', opacity: currentPage === 1 ? 0.6 : 1 }}
+              className="button-secondary button-sm"
+              disabled={safePage === 1}
+              onClick={() => setCurrentPage(Math.max(1, safePage - 1))}
             >
-              ← Previous
+              Previous
             </button>
             {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
               <button
                 key={pageNum}
                 type="button"
-                className={pageNum === currentPage ? 'button-primary' : 'button-secondary'}
+                className={`${pageNum === safePage ? 'button-primary' : 'button-secondary'} button-sm`}
                 onClick={() => setCurrentPage(pageNum)}
-                style={{ padding: '6px 12px', fontSize: '0.82rem', borderRadius: '8px', cursor: 'pointer' }}
               >
                 {pageNum}
               </button>
             ))}
             <button
               type="button"
-              className="button-secondary"
-              disabled={currentPage === totalPages}
-              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              style={{ padding: '6px 12px', fontSize: '0.82rem', borderRadius: '8px', cursor: currentPage === totalPages ? 'not-allowed' : 'pointer', opacity: currentPage === totalPages ? 0.6 : 1 }}
+              className="button-secondary button-sm"
+              disabled={safePage === totalPages}
+              onClick={() => setCurrentPage(Math.min(totalPages, safePage + 1))}
             >
-              Next →
+              Next
             </button>
           </div>
         </div>
@@ -302,10 +318,22 @@ export function AllProductsTable({
         categories={categories}
         isOpen={Boolean(editingProduct)}
         onClose={() => setEditingProduct(null)}
+        onProductPatch={onProductPatch}
         onProductUpdated={() => {
           if (onInventoryUpdated) onInventoryUpdated()
         }}
         onShowToast={onShowToast}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmDeleteProduct)}
+        title="Delete Product"
+        description={`Are you sure you want to permanently delete "${confirmDeleteProduct?.name ?? ''}" from your catalog? This action cannot be undone.`}
+        confirmLabel="Delete Product"
+        onCancel={() => setConfirmDeleteProduct(null)}
+        onConfirm={() => {
+          if (confirmDeleteProduct) void executeDeleteProduct(confirmDeleteProduct)
+        }}
       />
     </section>
   )

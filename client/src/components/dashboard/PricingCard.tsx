@@ -1,101 +1,134 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { authFetch } from './api-client'
 import { CustomSelect } from './CustomSelect'
+import { ConfirmDialog } from './ConfirmDialog'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faTrash } from '@fortawesome/free-solid-svg-icons'
+import { faMinus, faPlus, faTrash } from '@fortawesome/free-solid-svg-icons'
 import type { InventoryProduct } from './types'
 
 type PricingCardProps = {
   product: InventoryProduct | null
   products: InventoryProduct[]
   onSelectProduct: (id: string) => void
-  onInventoryUpdated: () => void
+  onProductPatch: (productId: string, patch: Partial<InventoryProduct>) => void
+  onProductRemoved: (productId: string) => () => void
+  onShowToast?: (msg: string, type?: 'success' | 'error') => void
 }
 
-export function PricingCard({ product, products, onSelectProduct, onInventoryUpdated }: PricingCardProps) {
+export function PricingCard({
+  product,
+  products,
+  onSelectProduct,
+  onProductPatch,
+  onProductRemoved,
+  onShowToast,
+}: PricingCardProps) {
   const [quantity, setQuantity] = useState(1)
-  const [loading, setLoading] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [confirmOpen, setConfirmOpen] = useState(false)
   const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null)
+  const stockRef = useRef<number>(product?.stock ?? 0)
+  useEffect(() => {
+    stockRef.current = product?.stock ?? 0
+  }, [product?.id, product?.stock])
 
   if (!product) {
     return (
       <section className="panel panel--pricing" aria-labelledby="pricing-title">
-        <div className="panel__title-row">
-          <h2 id="pricing-title">Item Management</h2>
+        <div className="panel__title-row" style={{ marginBottom: 0 }}>
+          <h2 id="pricing-title">Quick Actions</h2>
         </div>
-        <p className="panel__description">No product selected.</p>
+        <p className="panel__description">Select or create a product to adjust stock.</p>
       </section>
     )
   }
 
+  const isTemp = product.id.startsWith('temp-')
   const priceNum = Number(product.price) || 0
   const stockVal = priceNum * product.stock
+  const isLow = product.stock <= product.minimumStock
 
   async function handleStockChange(type: 'IN' | 'OUT') {
-    if (!product || quantity <= 0) return
-    setLoading(true)
-    setMessage(null)
+    if (!product || isTemp || quantity <= 0) return
+
+    const productId = product.id
+    const delta = type === 'OUT' ? -quantity : quantity
+    const previousStock = stockRef.current
+    if (previousStock + delta < 0) {
+      setMessage({ text: 'Cannot deduct more than available stock.', isError: true })
+      return
+    }
+
+    // 0ms Instant Optimistic Stock Update!
+    const optimisticStock = previousStock + delta
+    stockRef.current = optimisticStock
+    onProductPatch(productId, { stock: optimisticStock })
+    setMessage({ text: `Stock ${type === 'IN' ? '+' : '−'}${quantity} → ${optimisticStock} units.`, isError: false })
 
     try {
-      const response = await authFetch(`/api/inventory/products/${product.id}/stock`, {
+      const response = await authFetch(`/api/inventory/products/${productId}/stock`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ type, quantity, note: `Quick ${type} adjustment` }),
       })
-      const data = await response.json()
+      const data = await response.json().catch(() => ({}))
 
-      if (response.ok) {
-        setMessage({ text: `Stock updated to ${data.stock} units!`, isError: false })
-        onInventoryUpdated()
-      } else {
+      if (response.ok && typeof data.stock === 'number') {
+        onProductPatch(productId, { stock: data.stock })
+      } else if (!response.ok) {
+        onProductPatch(productId, { stock: previousStock })
         setMessage({ text: data.message || 'Failed to update stock', isError: true })
       }
     } catch {
-      setMessage({ text: 'Error updating stock', isError: true })
-    } finally {
-      setLoading(false)
+      onProductPatch(productId, { stock: previousStock })
+      setMessage({ text: 'Network error — stock reverted.', isError: true })
     }
   }
 
-  async function handleDeleteProduct() {
-    if (!product) return
-    if (!window.confirm(`Are you sure you want to delete "${product.name}"?`)) return
+  async function executeDeleteProduct() {
+    if (!product || isTemp) return
+    setConfirmOpen(false)
 
-    setLoading(true)
+    const targetId = product.id
+    const targetName = product.name
+    setDeleting(true)
+
+    // 0ms Optimistic Removal
+    const rollback = onProductRemoved(targetId)
+    if (onShowToast) onShowToast(`"${targetName}" deleted.`, 'success')
+
     try {
-      const response = await authFetch(`/api/inventory/products/${product.id}`, { method: 'DELETE' })
-      if (response.ok || response.status === 204) {
-        setMessage({ text: 'Product deleted!', isError: false })
-        onInventoryUpdated()
-      } else {
+      const response = await authFetch(`/api/inventory/products/${targetId}`, { method: 'DELETE' })
+      if (!response.ok && response.status !== 204) {
+        rollback()
         const data = await response.json().catch(() => ({}))
-        setMessage({ text: data.message || 'Failed to delete product', isError: true })
+        if (onShowToast) onShowToast(data.message || 'Failed to delete product', 'error')
       }
     } catch {
-      setMessage({ text: 'Error deleting product', isError: true })
+      rollback()
+      if (onShowToast) onShowToast('Network error — delete reverted.', 'error')
     } finally {
-      setLoading(false)
+      setDeleting(false)
     }
   }
 
   const productOptions = products.map((p) => ({
-    label: `${p.name} (${p.stock} in stock)`,
+    label: `${p.name} (${p.stock})`,
     value: p.id,
   }))
 
   return (
     <section className="panel panel--pricing" aria-labelledby="pricing-title">
-      <div className="panel__title-row" style={{ marginBottom: '12px' }}>
-        <h2 id="pricing-title" style={{ fontSize: '1.35rem' }}>Quick Actions</h2>
-        <span className="product-image__badge" style={{ position: 'static', padding: '4px 10px', fontSize: '0.75rem' }}>
-          {product.stock <= product.minimumStock ? 'Restock needed' : 'Stock OK'}
+      <div className="panel__title-row" style={{ marginBottom: 0 }}>
+        <h2 id="pricing-title">Quick Actions</h2>
+        <span className={`status-badge ${isLow ? 'status-badge--crimson' : ''}`}>
+          <span className="status-dot-mono" aria-hidden="true" />
+          {isLow ? 'Restock' : 'Healthy'}
         </span>
       </div>
 
-      <div style={{ marginBottom: '14px' }}>
-        <label style={{ fontSize: '0.8rem', color: '#4f453f', display: 'block', marginBottom: '4px' }}>
-          Select Active Product:
-        </label>
+      <div>
+        <span className="field-label">Active Item</span>
         <CustomSelect
           options={productOptions}
           value={product.id}
@@ -103,87 +136,89 @@ export function PricingCard({ product, products, onSelectProduct, onInventoryUpd
         />
       </div>
 
-      <div className="pricing-summary" style={{ marginBottom: '14px', background: '#fff8f5', padding: '12px', borderRadius: '14px', border: '1px solid rgba(129, 117, 110, 0.15)' }}>
+      <div className="pricing-summary">
         <div>
-          <span>Retail Price:</span>
+          <span>Retail Price</span>
           <strong>৳{priceNum.toFixed(2)}</strong>
         </div>
         <div>
-          <span>Stock Value:</span>
-          <strong className="positive">৳{stockVal.toFixed(2)}</strong>
+          <span>Inventory Value</span>
+          <strong>৳{stockVal.toFixed(2)}</strong>
+        </div>
+        <div>
+          <span>Minimum Threshold</span>
+          <strong>{product.minimumStock} units</strong>
         </div>
       </div>
 
-      <div style={{ marginBottom: '14px' }}>
-        <span style={{ fontSize: '0.82rem', color: '#4f453f', display: 'block', marginBottom: '6px', fontWeight: 600 }}>
-          Quick Stock Adjustment:
-        </span>
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-          <input
-            type="number"
-            min={1}
-            value={quantity}
-            onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
-            style={{
-              width: '70px',
-              padding: '8px 10px',
-              borderRadius: '10px',
-              border: '1px solid rgba(129, 117, 110, 0.25)',
-              background: '#fff8f5',
-              textAlign: 'center',
-              fontWeight: 600,
-            }}
-          />
-          <button
-            type="button"
-            className="button-primary"
-            disabled={loading}
-            onClick={() => handleStockChange('IN')}
-            style={{ flex: 1, padding: '8px 10px', fontSize: '0.85rem' }}
-          >
-            + Add
-          </button>
-          <button
-            type="button"
-            className="button-secondary"
-            disabled={loading || product.stock <= 0}
-            onClick={() => handleStockChange('OUT')}
-            style={{ flex: 1, padding: '8px 10px', fontSize: '0.85rem' }}
-          >
-            - Deduct
-          </button>
+      <div className="stock-form">
+        <div>
+          <span className="field-label">Adjust Stock Quantity</span>
+          <div className="quick-adjust-row">
+            <input
+              type="number"
+              min={1}
+              className="quick-adjust-input"
+              value={quantity}
+              aria-label="Adjustment quantity"
+              onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
+            />
+            <button
+              type="button"
+              className="button-primary"
+              disabled={isTemp}
+              onClick={() => void handleStockChange('IN')}
+              style={{ flex: 1 }}
+            >
+              <FontAwesomeIcon icon={faPlus} aria-hidden="true" />
+              <span>Add</span>
+            </button>
+            <button
+              type="button"
+              className="button-secondary"
+              disabled={isTemp || product.stock <= 0}
+              onClick={() => void handleStockChange('OUT')}
+              style={{ flex: 1 }}
+            >
+              <FontAwesomeIcon icon={faMinus} aria-hidden="true" />
+              <span>Deduct</span>
+            </button>
+          </div>
         </div>
       </div>
 
       {message && (
         <span
           role="status"
-          className={message.isError ? 'negative' : 'positive'}
-          style={{ fontSize: '0.82rem', fontWeight: 600, display: 'block', marginBottom: '10px' }}
+          className={`inline-feedback ${message.isError ? 'inline-feedback--error' : ''}`}
         >
           {message.text}
         </span>
       )}
 
-      <div style={{ paddingTop: '10px', borderTop: '1px solid rgba(129, 117, 110, 0.15)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div className="pricing-card-footer">
         <button
           type="button"
-          disabled={loading}
-          onClick={handleDeleteProduct}
-          style={{
-            background: 'transparent',
-            border: '0',
-            color: '#ba1a1a',
-            fontSize: '0.82rem',
-            cursor: 'pointer',
-            fontWeight: 600,
-            padding: '4px 0',
-          }}
+          className="button-danger button-sm"
+          disabled={deleting || isTemp}
+          onClick={() => setConfirmOpen(true)}
         >
-          <FontAwesomeIcon icon={faTrash} style={{ marginRight: '6px' }} /> Delete Product
+          <FontAwesomeIcon icon={faTrash} aria-hidden="true" />
+          <span>Delete Item</span>
         </button>
-        <span style={{ fontSize: '0.75rem', color: '#81756e' }}>ID: {product.id.slice(0, 8)}</span>
+        <span className="sku-code">
+          {isTemp ? 'SYNCING…' : `ID #${product.id.slice(0, 8)}`}
+        </span>
       </div>
+
+      <ConfirmDialog
+        isOpen={confirmOpen}
+        title="Delete Product"
+        description={`Are you sure you want to permanently delete "${product.name}"? This action cannot be undone.`}
+        confirmLabel="Delete Product"
+        onCancel={() => setConfirmOpen(false)}
+        onConfirm={() => void executeDeleteProduct()}
+      />
     </section>
   )
 }

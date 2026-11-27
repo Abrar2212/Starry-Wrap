@@ -23,8 +23,16 @@ export async function authFetch(url: string, options: RequestInit = {}): Promise
     headersObj['Authorization'] = `Bearer ${token}`
   }
 
+  const method = (options.method || 'GET').toUpperCase()
+  const fetchInit: RequestInit = {
+    ...options,
+    headers: headersObj,
+    credentials: 'include',
+    ...(method === 'GET' ? { cache: 'no-store' } : {}),
+  }
+
   try {
-    const response = await fetch(fullUrl, { ...options, headers: headersObj, credentials: 'include' })
+    const response = await fetch(fullUrl, fetchInit)
 
     // Silent refresh on 401 Unauthorized
     if (response.status === 401 && !url.includes('/api/auth/')) {
@@ -39,7 +47,7 @@ export async function authFetch(url: string, options: RequestInit = {}): Promise
             localStorage.setItem('starry_wrap_access_token', data.accessToken)
             localStorage.setItem('starry_wrap_user', JSON.stringify(data.user))
             headersObj['Authorization'] = `Bearer ${data.accessToken}`
-            return fetch(fullUrl, { ...options, headers: headersObj, credentials: 'include' })
+            return fetch(fullUrl, { ...fetchInit, headers: headersObj })
           }
         }
       } catch {
@@ -48,7 +56,7 @@ export async function authFetch(url: string, options: RequestInit = {}): Promise
     }
 
     return response
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error(`authFetch network error on ${url}:`, err)
     throw err
   }

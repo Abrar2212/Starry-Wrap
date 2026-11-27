@@ -8,6 +8,7 @@ export type AuthUser = {
 export type Metric = {
   label: string
   value: string
+  tone?: 'crimson'
 }
 
 export type NavigationItem = {

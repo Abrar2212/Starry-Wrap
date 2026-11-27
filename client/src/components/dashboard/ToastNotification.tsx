@@ -1,4 +1,6 @@
 import { useEffect } from 'react'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faCheck, faTimes, faWarning } from '@fortawesome/free-solid-svg-icons'
 
 type ToastProps = {
   message: string | null
@@ -20,45 +22,20 @@ export function ToastNotification({ message, type = 'success', onClose }: ToastP
   const isSuccess = type === 'success'
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        top: '20px',
-        left: '50%',
-        transform: 'translateX(-50%)',
-        zIndex: 9999,
-        display: 'flex',
-        alignItems: 'center',
-        gap: '10px',
-        padding: '12px 20px',
-        borderRadius: '999px',
-        background: isSuccess ? '#26170c' : '#ba1a1a',
-        color: '#fff8f5',
-        boxShadow: '0 10px 30px rgba(38, 23, 12, 0.25)',
-        fontSize: '0.9rem',
-        fontWeight: 600,
-        animation: 'slideDownFade 0.3s ease-out',
-        maxWidth: '90vw',
-      }}
-      role="status"
-    >
-      <span>{isSuccess ? '✨' : '⚠️'}</span>
-      <span>{message}</span>
+    <div className={`toast-banner ${!isSuccess ? 'toast-banner--error' : ''}`} role="status" aria-live="polite">
+      <span className="toast-banner__icon" aria-hidden="true">
+        <FontAwesomeIcon icon={isSuccess ? faCheck : faWarning} />
+      </span>
+      <span className="toast-banner__message">{message}</span>
       <button
         type="button"
+        className="toast-close"
         onClick={onClose}
-        style={{
-          background: 'transparent',
-          border: 0,
-          color: 'rgba(255, 248, 245, 0.7)',
-          cursor: 'pointer',
-          padding: '0 4px',
-          marginLeft: '4px',
-          fontSize: '0.9rem',
-        }}
+        aria-label="Dismiss notification"
       >
-        ✕
+        <FontAwesomeIcon icon={faTimes} />
       </button>
+      <span className="toast-banner__progress" aria-hidden="true" />
     </div>
   )
 }

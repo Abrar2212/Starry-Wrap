@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { pool } from '../../infrastructure/database/postgres.js';
 import { AppError } from '../../shared/errors/AppError.js';
@@ -28,11 +28,23 @@ const COOKIE_OPTIONS = {
     sameSite: isProduction ? 'none' : 'lax',
     maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
 };
+function hashRefreshToken(token) {
+    return createHash('sha256').update(token).digest('hex');
+}
+async function verifyRefreshTokenHash(token, storedHash) {
+    // Backward-compatible with existing bcrypt refresh hashes ($2a$/$2b$)
+    if (storedHash.startsWith('$2')) {
+        return bcrypt.compare(token, storedHash);
+    }
+    const incoming = Buffer.from(hashRefreshToken(token), 'utf8');
+    const expected = Buffer.from(storedHash, 'utf8');
+    return incoming.length === expected.length && timingSafeEqual(incoming, expected);
+}
 async function generateAndStoreTokens(userId, name, email, role, isEmailVerified, res) {
     const userPayload = { id: userId, name, email, role, isEmailVerified };
     const accessToken = jwt.sign(userPayload, JWT_ACCESS_SECRET, { expiresIn: '15m' });
     const refreshToken = jwt.sign({ id: userId }, JWT_REFRESH_SECRET, { expiresIn: '7d' });
-    const refreshTokenHash = await bcrypt.hash(refreshToken, 10);
+    const refreshTokenHash = hashRefreshToken(refreshToken);
     await pool.query('UPDATE users SET refresh_token_hash = $1 WHERE id = $2', [refreshTokenHash, userId]);
     res.cookie('refresh_token', refreshToken, COOKIE_OPTIONS);
     return { accessToken, user: userPayload };
@@ -169,7 +181,7 @@ authRouter.post('/refresh', async (req, res, next) => {
         if (!userRow || !userRow.refresh_token_hash) {
             throw new AppError('Invalid refresh session', 401);
         }
-        const isMatch = await bcrypt.compare(refreshToken, userRow.refresh_token_hash);
+        const isMatch = await verifyRefreshTokenHash(refreshToken, userRow.refresh_token_hash);
         if (!isMatch) {
             throw new AppError('Refresh token invalid', 401);
         }

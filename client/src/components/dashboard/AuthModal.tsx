@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { apiUrl } from './../../config';
+import { apiUrl } from '../../config'
 import { faEnvelope, faEye, faEyeSlash, faTimes } from '@fortawesome/free-solid-svg-icons'
 import type { AuthUser } from './types'
 
@@ -13,6 +13,7 @@ type AuthModalProps = {
 
 export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login' }: AuthModalProps) {
   const [mode, setMode] = useState<'login' | 'signup' | 'verify'>(initialMode)
+  const [prevInitialMode, setPrevInitialMode] = useState(initialMode)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -23,9 +24,10 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login
   const [resending, setResending] = useState(false)
   const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null)
 
-  useEffect(() => {
+  if (initialMode !== prevInitialMode) {
+    setPrevInitialMode(initialMode)
     setMode(initialMode)
-  }, [initialMode])
+  }
 
   useEffect(() => {
     if (isOpen) {
@@ -58,7 +60,7 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login
     setMessage(null)
 
     if (verificationCode.length !== 6) {
-      setMessage({ text: 'Please enter the full 6-digit verification code', isError: true })
+      setMessage({ text: 'Please enter the full 6-digit verification code.', isError: true })
       return
     }
 
@@ -78,7 +80,7 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login
       if (response.ok && token && data.user) {
         localStorage.setItem('starry_wrap_access_token', token)
         localStorage.setItem('starry_wrap_user', JSON.stringify(data.user))
-        setMessage({ text: 'Email verified successfully!', isError: false })
+        setMessage({ text: 'Email verified.', isError: false })
 
         setTimeout(() => {
           onAuthSuccess(data.user, token)
@@ -86,11 +88,11 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login
           resetForm()
         }, 400)
       } else {
-        setMessage({ text: data.message || 'Invalid verification code', isError: true })
+        setMessage({ text: data.message || 'Invalid verification code.', isError: true })
       }
-    } catch (err: any) {
-      console.error('Verify email error:', err)
-      setMessage({ text: err?.message || 'Verification error. Please try again.', isError: true })
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Verification error. Please try again.'
+      setMessage({ text: msg, isError: true })
     } finally {
       setLoading(false)
     }
@@ -111,12 +113,12 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login
         setVerificationCode(data.devCode)
       }
       setMessage({
-        text: (data.message || 'Resend request completed') + (data.devCode ? ` (Dev Code: ${data.devCode})` : ''),
+        text: (data.message || 'Resend request completed.') + (data.devCode ? ` (Dev Code: ${data.devCode})` : ''),
         isError: !response.ok,
       })
-    } catch (err: any) {
-      console.error('Resend code error:', err)
-      setMessage({ text: err?.message || 'Error resending code. Please try again.', isError: true })
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error resending code. Please try again.'
+      setMessage({ text: msg, isError: true })
     } finally {
       setResending(false)
     }
@@ -128,15 +130,15 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login
 
     if (mode === 'signup') {
       if (!name.trim()) {
-        setMessage({ text: 'Please enter your full name', isError: true })
+        setMessage({ text: 'Please enter your full name.', isError: true })
         return
       }
       if (password !== confirmPassword) {
-        setMessage({ text: 'Passwords do not match', isError: true })
+        setMessage({ text: 'Passwords do not match.', isError: true })
         return
       }
       if (password.length < 6) {
-        setMessage({ text: 'Password must be at least 6 characters long', isError: true })
+        setMessage({ text: 'Password must be at least 6 characters.', isError: true })
         return
       }
     }
@@ -164,7 +166,7 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login
           setVerificationCode(data.devCode)
         }
         setMessage({
-          text: (data.message || 'Verification required') + (data.devCode ? ` (Dev Code: ${data.devCode})` : ''),
+          text: (data.message || 'Verification required.') + (data.devCode ? ` (Dev Code: ${data.devCode})` : ''),
           isError: false,
         })
         setMode('verify')
@@ -176,7 +178,7 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login
       if (response.ok && token && data.user) {
         localStorage.setItem('starry_wrap_access_token', token)
         localStorage.setItem('starry_wrap_user', JSON.stringify(data.user))
-        setMessage({ text: data.message || 'Success!', isError: false })
+        setMessage({ text: data.message || 'Authenticated.', isError: false })
 
         setTimeout(() => {
           onAuthSuccess(data.user, token)
@@ -184,11 +186,11 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login
           resetForm()
         }, 400)
       } else {
-        setMessage({ text: data.message || 'Authentication failed. Please check your credentials.', isError: true })
+        setMessage({ text: data.message || 'Authentication failed. Check your credentials.', isError: true })
       }
-    } catch (err: any) {
-      console.error('Submit auth error:', err)
-      setMessage({ text: err?.message || 'Network error. Please try again.', isError: true })
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Network error. Please try again.'
+      setMessage({ text: msg, isError: true })
     } finally {
       setLoading(false)
     }
@@ -204,89 +206,44 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login
       <div className="panel auth-modal-card">
         <button
           type="button"
+          className="modal-close-btn"
           onClick={onClose}
-          style={{
-            position: 'absolute',
-            top: '16px',
-            right: '16px',
-            background: 'rgba(129, 117, 110, 0.1)',
-            border: 0,
-            borderRadius: '999px',
-            width: '34px',
-            height: '34px',
-            display: 'grid',
-            placeItems: 'center',
-            fontSize: '1.2rem',
-            cursor: 'pointer',
-            color: '#7b5455',
-          }}
           aria-label="Close modal"
         >
           <FontAwesomeIcon icon={faTimes} />
         </button>
 
-        <div style={{ textAlign: 'center', marginBottom: '18px', paddingRight: '20px', paddingLeft: '20px' }}>
-          <span style={{ fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.15em', color: '#7b5455', fontWeight: 700 }}>
-            Starry Wrap Security
-          </span>
-          <h2 style={{ fontSize: '1.55rem', margin: '4px 0 0', color: '#26170c' }}>
-            {mode === 'verify' ? 'Verify Your Email' : mode === 'login' ? 'Welcome Back' : 'Create Account'}
+        <div style={{ marginBottom: '18px', paddingRight: '28px' }}>
+          <p className="panel__eyebrow">Starry Wrap Account</p>
+          <h2 style={{ fontSize: '1.4rem' }}>
+            {mode === 'verify' ? 'Verify Email' : mode === 'login' ? 'Sign In' : 'Create Account'}
           </h2>
-          <p style={{ margin: '4px 0 0', fontSize: '0.85rem', color: '#4f453f' }}>
+          <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: 'var(--fg-muted)' }}>
             {mode === 'verify'
-              ? `Enter the 6-digit code sent to ${email || 'your email'}`
+              ? `Enter the 6-digit code sent to ${email || 'your email'}.`
               : mode === 'login'
-              ? 'Sign in to manage inventory & stock'
-              : 'Create your Starry Wrap account'}
+              ? 'Access your inventory workspace.'
+              : 'Set up an operator account.'}
           </p>
         </div>
 
         {mode !== 'verify' && (
-          /* Tab Switcher */
-          <div
-            style={{
-              display: 'flex',
-              background: '#fbebe1',
-              borderRadius: '999px',
-              padding: '4px',
-              marginBottom: '18px',
-            }}
-          >
+          <div className="modal-tabs" role="tablist">
             <button
               type="button"
+              role="tab"
+              aria-selected={mode === 'login'}
+              className={`modal-tab-btn ${mode === 'login' ? 'is-active' : ''}`}
               onClick={() => handleModeSwitch('login')}
-              style={{
-                flex: 1,
-                border: 0,
-                padding: '10px',
-                borderRadius: '999px',
-                fontWeight: 600,
-                fontSize: '0.88rem',
-                cursor: 'pointer',
-                background: mode === 'login' ? '#fff8f5' : 'transparent',
-                color: mode === 'login' ? '#26170c' : '#7b5455',
-                boxShadow: mode === 'login' ? '0 2px 8px rgba(0,0,0,0.06)' : 'none',
-                transition: 'all 0.15s ease',
-              }}
             >
               Log In
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={mode === 'signup'}
+              className={`modal-tab-btn ${mode === 'signup' ? 'is-active' : ''}`}
               onClick={() => handleModeSwitch('signup')}
-              style={{
-                flex: 1,
-                border: 0,
-                padding: '10px',
-                borderRadius: '999px',
-                fontWeight: 600,
-                fontSize: '0.88rem',
-                cursor: 'pointer',
-                background: mode === 'signup' ? '#fff8f5' : 'transparent',
-                color: mode === 'signup' ? '#26170c' : '#7b5455',
-                boxShadow: mode === 'signup' ? '0 2px 8px rgba(0,0,0,0.06)' : 'none',
-                transition: 'all 0.15s ease',
-              }}
             >
               Sign Up
             </button>
@@ -294,7 +251,6 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login
         )}
 
         {mode === 'verify' ? (
-          /* Verification Code Form */
           <form className="stock-form" onSubmit={handleVerify}>
             <label>
               <span>6-Digit Verification Code</span>
@@ -302,9 +258,15 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login
                 type="text"
                 value={verificationCode}
                 onChange={(e) => setVerificationCode(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
-                placeholder="123456"
+                placeholder="000000"
                 maxLength={6}
-                style={{ textAlign: 'center', letterSpacing: '8px', fontSize: '1.4rem', fontWeight: 'bold' }}
+                style={{
+                  textAlign: 'center',
+                  letterSpacing: '0.45em',
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '1.35rem',
+                  fontWeight: 600,
+                }}
                 required
                 autoFocus
               />
@@ -314,41 +276,54 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login
               type="submit"
               className="button-primary"
               disabled={loading || verificationCode.length !== 6}
-              style={{ width: '100%', marginTop: '8px', padding: '14px', minHeight: '48px' }}
+              style={{ width: '100%', padding: '12px' }}
             >
-              {loading ? 'Verifying...' : 'Verify Email'}
+              {loading ? 'Verifying…' : 'Confirm Code'}
             </button>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '12px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '6px' }}>
               <button
                 type="button"
                 onClick={handleResendCode}
                 disabled={resending}
-                style={{ background: 'transparent', border: 0, color: '#7b5455', fontSize: '0.82rem', cursor: 'pointer', fontWeight: 600 }}
+                style={{
+                  background: 'transparent',
+                  border: 0,
+                  color: 'var(--fg-primary)',
+                  fontSize: '0.82rem',
+                  cursor: 'pointer',
+                  fontWeight: 600,
+                  padding: 0,
+                }}
               >
-                {resending ? 'Sending...' : <><FontAwesomeIcon icon={faEnvelope} style={{ marginRight: '6px' }} /> Resend Code</>}
+                {resending ? 'Sending…' : <><FontAwesomeIcon icon={faEnvelope} style={{ marginRight: '6px' }} /> Resend Code</>}
               </button>
               <button
                 type="button"
                 onClick={() => handleModeSwitch('login')}
-                style={{ background: 'transparent', border: 0, color: '#4f453f', fontSize: '0.82rem', cursor: 'pointer' }}
+                style={{
+                  background: 'transparent',
+                  border: 0,
+                  color: 'var(--fg-muted)',
+                  fontSize: '0.82rem',
+                  cursor: 'pointer',
+                  padding: 0,
+                }}
               >
-                Back to Login
+                Back to Sign In
               </button>
             </div>
 
             {message && (
               <span
                 role="status"
-                className={message.isError ? 'negative' : 'positive'}
-                style={{ display: 'block', textAlign: 'center', marginTop: '10px', fontWeight: 600, fontSize: '0.85rem' }}
+                className={`inline-feedback ${message.isError ? 'inline-feedback--error' : ''}`}
               >
                 {message.text}
               </span>
             )}
           </form>
         ) : (
-          /* Login / Signup Form */
           <form className="stock-form" onSubmit={handleSubmit}>
             {mode === 'signup' && (
               <label>
@@ -357,7 +332,7 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Jane Doe"
+                  placeholder="Jane Doe"
                   required
                 />
               </label>
@@ -369,24 +344,25 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="e.g. admin@starrywrap.com"
+                placeholder="you@company.com"
                 required
               />
             </label>
 
             <label>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span>Password</span>
+                <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--fg-secondary)' }}>Password</span>
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   style={{
                     background: 'transparent',
                     border: 'none',
-                    fontSize: '0.8rem',
-                    color: '#7b5455',
+                    fontSize: '0.78rem',
+                    color: 'var(--fg-muted)',
                     cursor: 'pointer',
                     fontWeight: 600,
+                    padding: 0,
                   }}
                 >
                   <FontAwesomeIcon icon={showPassword ? faEyeSlash : faEye} style={{ marginRight: '4px' }} />
@@ -421,22 +397,21 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login
               type="submit"
               className="button-primary"
               disabled={loading}
-              style={{ width: '100%', marginTop: '8px', padding: '14px', minHeight: '48px' }}
+              style={{ width: '100%', marginTop: '4px', padding: '12px' }}
             >
               {loading
                 ? mode === 'login'
-                  ? 'Logging in...'
-                  : 'Creating account...'
+                  ? 'Signing in…'
+                  : 'Creating account…'
                 : mode === 'login'
-                ? 'Log In'
+                ? 'Sign In'
                 : 'Create Account'}
             </button>
 
             {message && (
               <span
                 role="status"
-                className={message.isError ? 'negative' : 'positive'}
-                style={{ display: 'block', textAlign: 'center', marginTop: '10px', fontWeight: 600, fontSize: '0.85rem' }}
+                className={`inline-feedback ${message.isError ? 'inline-feedback--error' : ''}`}
               >
                 {message.text}
               </span>
@@ -445,8 +420,8 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login
         )}
 
         {mode !== 'verify' && (
-          <div style={{ textAlign: 'center', marginTop: '16px', paddingTop: '12px', borderTop: '1px solid rgba(129, 117, 110, 0.15)' }}>
-            <span style={{ fontSize: '0.84rem', color: '#4f453f' }}>
+          <div style={{ textAlign: 'center', marginTop: '16px', paddingTop: '14px', borderTop: '1px solid var(--border)' }}>
+            <span style={{ fontSize: '0.82rem', color: 'var(--fg-muted)' }}>
               {mode === 'login' ? "Don't have an account?" : 'Already have an account?'}
             </span>{' '}
             <button
@@ -455,12 +430,12 @@ export function AuthModal({ isOpen, onClose, onAuthSuccess, initialMode = 'login
               style={{
                 background: 'transparent',
                 border: 0,
-                color: '#7b5455',
-                fontWeight: 700,
+                color: 'var(--fg-primary)',
+                fontWeight: 600,
                 cursor: 'pointer',
-                fontSize: '0.84rem',
+                fontSize: '0.82rem',
                 textDecoration: 'underline',
-                padding: '4px',
+                padding: '2px 4px',
               }}
             >
               {mode === 'login' ? 'Sign Up' : 'Log In'}
